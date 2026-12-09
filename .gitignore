@@ -1,0 +1,33 @@
+# Go ビルド生成物・キャッシュ
+bin/
+dist/
+/astrolis
+*.exe
+*.test
+*.out
+coverage.*
+
+# フロントエンド（Node.js / Vite / React）
+node_modules/
+web/node_modules/
+web/dist/
+.npm/
+
+# 環境変数・シークレット（リポジトリへのコミット厳禁）
+.env
+.env.*
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+
+# Python / 検証用一時ファイル
+__pycache__/
+.venv/
+.pytest_cache/
+
+# エディタ・OS固有ファイル
+.DS_Store
+.idea/
+.vscode/
+*.swp
