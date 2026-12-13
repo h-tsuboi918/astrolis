@@ -151,22 +151,58 @@ func normalize(snapshotID string, spec map[string][]record) (map[string][]record
 	return normalized, nil
 }
 
+func snapshotRows(id string, doc *model.Snapshot) (map[string][]record, error) {
+	if doc == nil || doc.Metadata.Name == "" {
+		return nil, ErrInvalid
+	}
+	data, err := json.Marshal(doc.Spec)
+	if err != nil {
+		return nil, ErrInvalid
+	}
+	var spec map[string][]record
+	if err := decodeJSON(data, &spec); err != nil {
+		return nil, ErrInvalid
+	}
+	return normalize(id, spec)
+}
+
+// InMemorySnapshot applies the same reference checks and resource IDs as the database store.
+func InMemorySnapshot(id string, source *model.Snapshot) (*model.Snapshot, error) {
+	rows, err := snapshotRows(id, source)
+	if err != nil {
+		return nil, err
+	}
+	index := make(map[any]record)
+	for _, entries := range rows {
+		for _, row := range entries {
+			if id := row["id"]; id != nil {
+				index[id] = row
+			}
+		}
+	}
+	doc := *source
+	doc.ResourceIDs = nil
+	for _, entity := range resources {
+		if len(entity.fields) == 0 {
+			continue
+		}
+		for _, row := range rows[entity.name] {
+			key := row["logical_key"].(string)
+			if entity.parent.collection != "" {
+				parent := index[row[entity.parent.column]]
+				key = parent["logical_key"].(string) + "/" + key
+			}
+			doc.SetResourceID(entity.name, key, row["id"].(string))
+		}
+	}
+	return &doc, nil
+}
+
 func replace(ctx context.Context, tx pgx.Tx, target Snapshot, doc *model.Snapshot) error {
 	if target.IsImmutable {
 		return ErrConflict
 	}
-	if doc == nil || doc.Metadata.Name == "" {
-		return ErrInvalid
-	}
-	data, err := json.Marshal(doc.Spec)
-	if err != nil {
-		return ErrInvalid
-	}
-	var spec map[string][]record
-	if err := decodeJSON(data, &spec); err != nil {
-		return ErrInvalid
-	}
-	rows, err := normalize(target.ID, spec)
+	rows, err := snapshotRows(target.ID, doc)
 	if err != nil {
 		return err
 	}

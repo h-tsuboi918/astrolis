@@ -3,13 +3,15 @@ import { createRoot } from 'react-dom/client'
 import '@xyflow/react/dist/style.css'
 import './styles.css'
 import { createApi, errorText } from './api'
+import { createDemoApi } from './demo'
 import type { Identity, Snapshot, Workspace } from './contracts'
 import { Dialog } from './Dialogs'
 import { Explorer } from './Explorer'
 
-const initialApi = createApi()
+const demoApi = import.meta.env.VITE_DEMO_MODE === "true" ? createDemoApi() : undefined
+const initialApi = demoApi ?? createApi()
 
-function App() {
+function App({ onReset }: { onReset: () => void }) {
   const [identity, setIdentity] = useState<Identity>()
   const [workspaces, setWorkspaces] = useState<Workspace[]>()
   const [workspaceId, setWorkspaceId] = useState('')
@@ -20,7 +22,7 @@ function App() {
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const api = useMemo(() => createApi(identity?.csrfToken), [identity?.csrfToken])
+  const api = useMemo(() => demoApi ?? createApi(identity?.csrfToken), [identity?.csrfToken])
   const active = snapshots?.find(item => item.id === snapshotId)
   const snapshotApi = useMemo(() => api.snapshot(workspaceId, snapshotId), [api, workspaceId, snapshotId])
 
@@ -60,7 +62,13 @@ function App() {
         </select></label>
       </div>
       <div className="session">{identity?.displayName && <span>{identity.displayName}</span>}
-        {identity && identity.authMode !== 'none' && <button type="button" onClick={async () => {
+        {demoApi ? <>
+          <span className="ipam-badge">デモ環境（ブラウザ内実行）</span>
+          <button type="button" disabled={!active || saving} onClick={async () => {
+            try { await demoApi.resetDemo(); onReset() }
+            catch (cause) { setError(errorText(cause)) }
+          }}>初期状態に戻す</button>
+        </> : identity && identity.authMode !== 'none' && <button type="button" onClick={async () => {
           try { await api.logout(); window.location.assign('/login') }
           catch (cause) { setError(errorText(cause)) }
         }}>ログアウト</button>}
@@ -98,4 +106,9 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+function Root() {
+  const [revision, setRevision] = useState(0)
+  return <App key={revision} onReset={() => setRevision(current => current + 1)} />
+}
+
+createRoot(document.getElementById('root')!).render(<Root />)
