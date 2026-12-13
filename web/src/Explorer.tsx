@@ -6,6 +6,7 @@ import { views, type Hop, type Layout, type LookupResult, type SnapshotExport, t
   type TopologyView, type TraceRequest, type TraceResult, type ViewKind } from './contracts'
 import { ResourceDialog, YamlDialog, type EditTarget } from './Dialogs'
 import { LookupDetails, NodeDetails, nodeAttachments, TraceDetails } from './Inspector'
+import { IpamWorkbench } from './IpamWorkbench'
 import { autoLayout, visibleGraph, type Geometry } from './layout'
 import { buildTraceQuery, defaultTraceSettings, emptyEndpoint, PathQueryBar, type Endpoint, type TraceSettings } from './PathQueryBar'
 import { spaceNames, traceEdgeLabel, traceRows } from './trace'
@@ -31,15 +32,16 @@ function ViewTabs({ kind, select }: { kind: ViewKind; select: (kind: ViewKind) =
   </div>
 }
 
-function useProjection(api: SnapshotApi, kind: ViewKind, revision: number, report: (error: unknown) => void) {
+function useProjection(api: SnapshotApi, kind: ViewKind | undefined, revision: number, report: (error: unknown) => void) {
   const [projection, setProjection] = useState<TopologyView>()
   const [layout, setLayout] = useState<Layout>(emptyLayout)
   const latest = useRef(layout)
   const pending = useRef<Promise<unknown>>(Promise.resolve())
 
   useEffect(() => {
-    const controller = new AbortController()
     setProjection(undefined)
+    if (!kind) return
+    const controller = new AbortController()
     void pending.current.then(() => api.view(kind, controller.signal)).then(result => {
       if (controller.signal.aborted) return
       const saved = { ...emptyLayout, collapsedNodes: result.collapsedNodes,
@@ -52,6 +54,7 @@ function useProjection(api: SnapshotApi, kind: ViewKind, revision: number, repor
   }, [api, kind, revision, report])
 
   const saveLayout = useCallback((change: (current: Layout) => Layout) => {
+    if (!kind) return
     const next = change(latest.current)
     latest.current = next
     setLayout(next)
@@ -63,11 +66,13 @@ function useProjection(api: SnapshotApi, kind: ViewKind, revision: number, repor
 
 export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutable: boolean; tools: React.ReactNode }) {
   const [kind, setKind] = useState<ViewKind>('logical')
+  const [ipamGraph, setIpamGraph] = useState(false)
+  const ipamLedger = kind === 'ipam' && !ipamGraph
   const [revision, setRevision] = useState(0)
   const [snapshot, setSnapshot] = useState<SnapshotExport>()
   const [error, setError] = useState('')
   const report = useCallback((cause: unknown) => setError(errorText(cause)), [])
-  const { projection, layout, saveLayout } = useProjection(api, kind, revision, report)
+  const { projection, layout, saveLayout } = useProjection(api, ipamLedger ? undefined : kind, revision, report)
   const [geometry, setGeometry] = useState<Map<string, Geometry>>(new Map())
   const [selected, setSelected] = useState<{ node?: string; edge?: string }>({})
   const [focus, setFocus] = useState<{ id: string }>()
@@ -260,8 +265,11 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
       setError('このノードに代表 IP がありません。From または To にアドレスを入力してください。')
       return
     }
+    setEndpoint({ spaceId, address }, direction)
+  }
+
+  function setEndpoint(value: Endpoint, direction: 'from' | 'to') {
     setError('')
-    const value = { spaceId, address }
     if (direction === 'from') {
       setFrom(value)
       submitTrace(value, to, traceSettings)
@@ -296,51 +304,60 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
       settings={traceSettings} setSettings={setTraceSettings} submit={submitTrace} clear={clearTrace} busy={busy} />}
     {error && <div className="status-banner danger" role="alert"><span>{error}</span>
       <button type="button" onClick={() => setError('')}>閉じる</button></div>}
-    <div className="workspace-body">
+    <div className={ipamLedger ? 'workspace-body ipam-layout' : 'workspace-body'}>
       <main className="explorer">
         <div className="toolbar">
           <ViewTabs kind={kind} select={chooseView} />
-          <search className="toolbar-search">
+          {kind === 'ipam' && <div className="segments" role="group" aria-label="アドレス管理の表示">
+            <button type="button" aria-pressed={ipamLedger} onClick={() => setIpamGraph(false)}>台帳表示</button>
+            <button type="button" aria-pressed={ipamGraph} onClick={() => setIpamGraph(true)}>グラフ表示</button>
+          </div>}
+          {!ipamLedger && <search className="toolbar-search">
             <input type="search" className="mono" placeholder="IP アドレス検索"
               aria-label="IP アドレス検索" value={ip} onChange={event => setIp(event.target.value)} />
-          </search>
+          </search>}
           <div className="toolbar-actions">
-            <button type="button" disabled={!projection || traceMode}
-              onClick={() => saveLayout(current => ({ ...current, nodePositions: {} }))}>自動整列に戻す</button>
+            {!ipamLedger && <button type="button" disabled={!projection || traceMode}
+              onClick={() => saveLayout(current => ({ ...current, nodePositions: {} }))}>自動整列に戻す</button>}
             {!immutable && <button type="button" disabled={!snapshot}
               onClick={() => setEdit({ group: 'networks' })}>リソースを追加</button>}
             <button type="button" disabled={!snapshot} onClick={() => setYamlOpen(true)}>YAML 同期</button>
             {tools}
           </div>
         </div>
-        <section id="graph-panel" role="tabpanel" aria-labelledby={'view-' + kind} className="canvas">
-          <ReactFlowProvider><Canvas
-            nodes={graph.nodes} edges={graph.edges} geometry={geometry} layout={layout} trace={traceMode}
-            selected={selected.node} highlights={highlights} traceEdges={traceEdges} hops={hops}
-            blocked={traceMode ? rows.find(row => row.hop.nodeId === trace?.blockedAtNodeId)?.id : trace?.blockedAtNodeId}
-            uncertain={traceMode ? undefined : uncertain} focus={focus}
-            selectNode={id => { setSelected({ node: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
-            selectEdge={id => { setSelected({ edge: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
-            toggle={(id, viewport) => saveLayout(current => ({ ...current, viewport, collapsedNodes: current.collapsedNodes.includes(id)
-              ? current.collapsedNodes.filter(item => item !== id) : [...current.collapsedNodes, id] }))}
-            endpoint={endpoint}
-            save={(id, position, viewport) => saveLayout(current => ({
-              ...current, viewport, nodePositions: { ...current.nodePositions, [id]: position },
-            }))}
-            connect={kind === 'logical' && !immutable ? connect : undefined}
-          /></ReactFlowProvider>
-          {!graph.nodes.length && <p className="canvas-message" role="status">{traceMode
-            ? trace ? '表示できるホップがありません。' : 'From と To を指定して経路を解析してください。'
-            : projection ? 'このビューに表示するリソースがありません。' : error ? '構成図を読み込めませんでした。' : '構成図を読み込み中…'}</p>}
+        <section id="graph-panel" role="tabpanel" aria-labelledby={'view-' + kind} className={ipamLedger ? 'ipam-panel' : 'canvas'}>
+          {ipamLedger ? snapshot ? <IpamWorkbench snapshot={snapshot} api={api} immutable={immutable} refresh={refresh}
+            edit={setEdit} endpoint={(ip, direction) => setEndpoint({
+              spaceId: snapshot.resourceIds.addressSpaces?.[ip.addressSpaceRef] ?? ip.addressSpaceRef, address: ip.address,
+            }, direction)} /> : <p role="status">{error ? '台帳を読み込めませんでした。' : '台帳を読み込み中…'}</p> : <>
+            <ReactFlowProvider><Canvas
+              nodes={graph.nodes} edges={graph.edges} geometry={geometry} layout={layout} trace={traceMode}
+              selected={selected.node} highlights={highlights} traceEdges={traceEdges} hops={hops}
+              blocked={traceMode ? rows.find(row => row.hop.nodeId === trace?.blockedAtNodeId)?.id : trace?.blockedAtNodeId}
+              uncertain={traceMode ? undefined : uncertain} focus={focus}
+              selectNode={id => { setSelected({ node: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
+              selectEdge={id => { setSelected({ edge: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
+              toggle={(id, viewport) => saveLayout(current => ({ ...current, viewport, collapsedNodes: current.collapsedNodes.includes(id)
+                ? current.collapsedNodes.filter(item => item !== id) : [...current.collapsedNodes, id] }))}
+              endpoint={endpoint}
+              save={(id, position, viewport) => saveLayout(current => ({
+                ...current, viewport, nodePositions: { ...current.nodePositions, [id]: position },
+              }))}
+              connect={kind === 'logical' && !immutable ? connect : undefined}
+            /></ReactFlowProvider>
+            {!graph.nodes.length && <p className="canvas-message" role="status">{traceMode
+              ? trace ? '表示できるホップがありません。' : 'From と To を指定して経路を解析してください。'
+              : projection ? 'このビューに表示するリソースがありません。' : error ? '構成図を読み込めませんでした。' : '構成図を読み込み中…'}</p>}
+          </>}
         </section>
-        {projection && <footer className="canvas-footer">
+        {!ipamLedger && projection && <footer className="canvas-footer">
           <span>空間 <strong>{projection.summary.addressSpaceCount}</strong></span>
           <span>重複 <strong>{projection.summary.overlapPairCount}</strong></span>
           <span>NAT ルール <strong>{projection.summary.natRuleCount}</strong></span>
           <span>経路分離 <strong>{projection.summary.isolatedAttachmentCount}</strong></span>
         </footer>}
       </main>
-      <aside className="inspector" aria-label="インスペクタ">
+      {!ipamLedger && <aside className="inspector" aria-label="インスペクタ">
         <div className="inspector-header"><h2>インスペクタ</h2>
           <div className="segments" aria-label="インスペクタの表示">
             <button type="button" aria-pressed={inspector === 'detail'} onClick={() => setInspector('detail')}>構成詳細</button>
@@ -367,7 +384,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
               if (key) focusNode('att:' + key)
             }}
             edit={editGroup && resourceId && editable ? () => setEdit({ group: editGroup, id: resourceId, spec: editable }) : undefined} />}
-      </aside>
+      </aside>}
     </div>
     {edit && <ResourceDialog api={api} target={edit} close={() => setEdit(undefined)} refresh={refresh} />}
     {yamlOpen && <YamlDialog api={api} close={() => setYamlOpen(false)} refresh={refresh} immutable={immutable} />}

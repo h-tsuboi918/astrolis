@@ -248,3 +248,28 @@ dialog::backdrop { background: rgb(5 15 25 / 60%); overflow: hidden; overscroll-
 .is-icon .react-flow__handle-right { right: calc(50% - 26px); top: 28px; }
 .is-icon .react-flow__handle-top { top: 2px; left: 50%; }
 .is-icon .react-flow__handle-bottom { bottom: 0; left: 50%; }
+
+.ipam-layout { grid-template-columns: minmax(0, 1fr); }
+.ipam-panel { min-width: 0; min-height: 0; overflow: auto; background: var(--surface); padding: 16px; }
+.ipam-workbench { display: grid; justify-items: start; align-content: start; gap: 12px; min-width: 0; }
+.ipam-tab-panel { display: grid; gap: 12px; width: 100%; min-width: 0; }
+.ipam-filters, .ipam-chips, .ipam-row-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.ipam-filters { width: 100%; gap: 8px 14px; }
+.ipam-chips button[aria-pressed="true"] { color: var(--signal); border-color: var(--signal); background: var(--signal-soft); }
+.ipam-table-scroll { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.ipam-table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 0.875rem; }
+.ipam-table th, .ipam-table td { padding: 8px 12px; text-align: start; border-bottom: 1px solid var(--line); }
+.ipam-table thead th { background: var(--surface); white-space: nowrap; }
+.ipam-table tbody tr:last-child > * { border-bottom: 0; }
+.ipam-table tbody tr:hover { background: var(--surface); }
+.ipam-table code, .ipam-row-actions button { white-space: nowrap; }
+.ipam-table ul { margin: 0; padding-inline-start: 1.2em; }
+.ipam-utilization { display: grid; grid-template-columns: minmax(4rem, 1fr) auto; align-items: center; gap: 2px 8px; }
+.ipam-utilization progress { width: 100%; height: 0.65rem; accent-color: var(--signal); }
+.ipam-utilization small { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.ipam-badge { display: inline-block; padding: 2px 7px; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
+.ipam-resolved { color: var(--signal); }
+.ipam-form-fields { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.ipam-form-fields p { margin: 0; }

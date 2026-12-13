@@ -523,6 +523,7 @@ export interface SnapshotExport {
 export const resourceGroups = {
   addressSpaces: { path: 'address-spaces', label: 'アドレス空間' },
   prefixes: { path: 'prefixes', label: 'プレフィックス' },
+  ipAddresses: { path: 'ip-addresses', label: 'IP アドレス' },
   networks: { path: 'networks', label: 'ネットワーク' },
   networkFunctions: { path: 'network-functions', label: 'ネットワーク機能' },
   attachments: { path: 'attachments', label: 'アタッチメント' },

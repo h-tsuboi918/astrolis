@@ -28,6 +28,7 @@ export function Dialog({ title, close, busy, children }: {
 const examples: Record<ResourceGroup, object> = {
   addressSpaces: { logicalKey: '', name: '' },
   prefixes: { logicalKey: '', addressSpaceRef: '', cidr: '', role: 'subnet', status: 'active' },
+  ipAddresses: { logicalKey: '', addressSpaceRef: '', address: '', status: 'active' },
   networks: { logicalKey: '', name: '', kind: 'vpc', addressSpaceRef: '', prefixRefs: [] },
   networkFunctions: { logicalKey: '', name: '', kind: 'firewall', provider: 'aws' },
   attachments: { logicalKey: '', name: '', kind: 'router_interface', networkRef: '', status: 'active' },

@@ -83,3 +83,74 @@ func TestTraceAddressSpaces(t *testing.T) {
 		})
 	}
 }
+
+type addressTestStore struct {
+	traceTestStore
+}
+
+func (s *addressTestStore) Update(_ context.Context, _, _ string, edit func(*model.Snapshot) (*model.Snapshot, error)) error {
+	doc, err := edit(s.doc)
+	if err != nil {
+		return err
+	}
+	s.doc = doc
+	return nil
+}
+
+func TestIPAddressesCRUD(t *testing.T) {
+	f, err := os.Open("../../examples/hybrid-overlapping-nat.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	doc, err := model.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Spec.IPAddresses = nil
+	const id = "8d225fb5-e5d3-4fec-b50b-1b985444b862"
+	doc.SetResourceID("ipAddresses", "test-host", id)
+	store := &addressTestStore{traceTestStore{doc: doc}}
+	handler, err := New(store, Config{Address: "127.0.0.1:8080", AuthMode: "none", AllowNoAuth: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/v1/workspaces/" + id + "/snapshots/" + id + "/ip-addresses"
+
+	request := func(t *testing.T, method, suffix, body string, status int) []byte {
+		t.Helper()
+		req := httptest.NewRequest(method, path+suffix, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != status {
+			t.Fatalf("HTTP %d を期待しましたが %d でした: %s", status, rec.Code, rec.Body.String())
+		}
+		return rec.Body.Bytes()
+	}
+	t.Run("作成から一覧・更新・削除まで", func(t *testing.T) {
+		body := request(t, http.MethodPost, "", `{"logicalKey":"test-host","addressSpaceRef":"aws-prod","prefixRef":"app-a","address":"10.0.10.42","status":"active"}`, http.StatusCreated)
+		var created resource
+		if err := json.Unmarshal(body, &created); err != nil || created.ID != id {
+			t.Fatalf("作成した IP アドレスの識別子を取得できません: %s", body)
+		}
+
+		body = request(t, http.MethodGet, "", "", http.StatusOK)
+		var rows []resource
+		if err := json.Unmarshal(body, &rows); err != nil || len(rows) != 1 ||
+			rows[0].ID != created.ID || !strings.Contains(string(rows[0].Spec), "10.0.10.42") ||
+			logicalKey(rows[0].Spec) != "test-host" {
+			t.Fatalf("作成した IP アドレスが一覧にありません: %s", body)
+		}
+
+		body = request(t, http.MethodPatch, "/"+id, `{"status":"reserved"}`, http.StatusOK)
+		if !bytes.Contains(body, []byte(`"status":"reserved"`)) || !bytes.Contains(body, []byte("10.0.10.42")) {
+			t.Fatalf("IP アドレスの更新結果が不正です: %s", body)
+		}
+		request(t, http.MethodDelete, "/"+id, "", http.StatusNoContent)
+		body = request(t, http.MethodGet, "", "", http.StatusOK)
+		if strings.TrimSpace(string(body)) != "[]" {
+			t.Fatalf("削除後の一覧が空ではありません: %s", body)
+		}
+	})
+}

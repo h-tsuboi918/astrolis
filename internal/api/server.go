@@ -71,7 +71,7 @@ func New(store Store, config Config) (http.Handler, error) {
 	snap("GET", "", s.getSnapshot)
 	snap("GET", "/diff", s.diff)
 	for _, group := range []struct{ path, key string }{
-		{"address-spaces", "addressSpaces"}, {"prefixes", "prefixes"}, {"networks", "networks"},
+		{"address-spaces", "addressSpaces"}, {"prefixes", "prefixes"}, {"ip-addresses", "ipAddresses"}, {"networks", "networks"},
 		{"network-functions", "networkFunctions"}, {"attachments", "attachments"}, {"connections", "connections"},
 		{"route-tables", "routeTables"}, {"nat-policies", "natPolicies"},
 	} {
