@@ -1,0 +1,320 @@
+apiVersion: astrolis.io/v1alpha1
+kind: NetworkSnapshot
+metadata:
+  name: 東京・マルチクラウド閉域網
+spec:
+  # 同じ 10.0.0.0/16 を持つ三拠点は、空間キーで識別する。
+  addressSpaces:
+  - logicalKey: onprem-prod
+    name: 東京データセンター
+  - logicalKey: aws-prod
+    name: AWS 本番
+  - logicalKey: aws-dev
+    name: AWS 開発
+  - logicalKey: azure-hub
+    name: Azure 共有サービス
+  - logicalKey: transit
+    name: 閉域中継
+  cloudAccounts:
+  - logicalKey: onprem-prod
+    name: 東京データセンター
+    provider: onprem
+  - logicalKey: aws-prod
+    name: AWS 本番
+    provider: aws
+  - logicalKey: aws-dev
+    name: AWS 開発
+    provider: aws
+  - logicalKey: azure-hub
+    name: Azure 共有サービス
+    provider: azure
+  routingDomains:
+  - logicalKey: onprem-prod
+    name: 東京データセンター
+    cloudAccountRef: onprem-prod
+    kind: vrf
+  - logicalKey: aws-prod
+    name: AWS 本番
+    cloudAccountRef: aws-prod
+    kind: vpc
+  - logicalKey: aws-dev
+    name: AWS 開発
+    cloudAccountRef: aws-dev
+    kind: vpc
+  - logicalKey: azure-hub
+    name: Azure 共有サービス
+    cloudAccountRef: azure-hub
+    kind: vpc
+  - logicalKey: tgw
+    name: 中継ハブ
+    kind: transit_hub
+    cloudAccountRef: aws-prod
+  prefixes:
+  - logicalKey: onprem-prod
+    addressSpaceRef: onprem-prod
+    cidr: 10.0.0.0/16
+    role: vpc_block
+    status: active
+  - logicalKey: aws-prod
+    addressSpaceRef: aws-prod
+    cidr: 10.0.0.0/16
+    role: vpc_block
+    status: active
+  - logicalKey: aws-dev
+    addressSpaceRef: aws-dev
+    cidr: 10.0.0.0/16
+    role: vpc_block
+    status: active
+  - logicalKey: azure-hub
+    addressSpaceRef: azure-hub
+    cidr: 10.50.0.0/16
+    role: vpc_block
+    status: active
+  - logicalKey: transit
+    addressSpaceRef: transit
+    cidr: 172.16.0.0/12
+    role: container
+    status: active
+  - logicalKey: dc-app
+    addressSpaceRef: onprem-prod
+    parentRef: onprem-prod
+    cidr: 10.0.1.0/24
+    role: subnet
+    status: active
+  - logicalKey: app-a
+    addressSpaceRef: aws-prod
+    parentRef: aws-prod
+    cidr: 10.0.10.0/24
+    role: subnet
+    status: active
+  - logicalKey: app-b
+    addressSpaceRef: aws-prod
+    parentRef: aws-prod
+    cidr: 10.0.20.0/24
+    role: subnet
+    status: active
+  - logicalKey: aws-alias
+    addressSpaceRef: transit
+    parentRef: transit
+    cidr: 172.16.0.0/16
+    role: nat_pool
+    status: active
+  - logicalKey: dc-alias
+    addressSpaceRef: transit
+    parentRef: transit
+    cidr: 172.20.0.0/16
+    role: nat_pool
+    status: active
+  - logicalKey: azure-alias
+    addressSpaceRef: transit
+    parentRef: transit
+    cidr: 172.21.0.0/16
+    role: nat_pool
+    status: active
+  ipAddresses:
+  - logicalKey: dc-web
+    addressSpaceRef: onprem-prod
+    prefixRef: dc-app
+    address: 10.0.1.25
+    status: active
+  networks:
+  - logicalKey: onprem-prod
+    name: 東京データセンター
+    addressSpaceRef: onprem-prod
+    cloudAccountRef: onprem-prod
+    defaultRoutingDomainRef: onprem-prod
+    kind: lan_segment
+    prefixRefs:
+    - onprem-prod
+  - logicalKey: aws-prod
+    name: AWS 本番
+    addressSpaceRef: aws-prod
+    cloudAccountRef: aws-prod
+    defaultRoutingDomainRef: aws-prod
+    kind: vpc
+    prefixRefs:
+    - aws-prod
+  - logicalKey: aws-dev
+    name: AWS 開発
+    addressSpaceRef: aws-dev
+    cloudAccountRef: aws-dev
+    defaultRoutingDomainRef: aws-dev
+    kind: vpc
+    prefixRefs:
+    - aws-dev
+  - logicalKey: azure-hub
+    name: Azure 共有サービス
+    addressSpaceRef: azure-hub
+    cloudAccountRef: azure-hub
+    defaultRoutingDomainRef: azure-hub
+    kind: vnet
+    prefixRefs:
+    - azure-hub
+  networkFunctions:
+  - logicalKey: tgw
+    name: tgw
+    kind: transit_hub
+    provider: aws
+    cloudAccountRef: aws-prod
+    routingDomainRef: tgw
+  - logicalKey: dc-fw
+    name: dc-fw
+    kind: firewall
+    provider: onprem
+    cloudAccountRef: onprem-prod
+    routingDomainRef: onprem-prod
+  - logicalKey: private-nat
+    name: private-nat
+    kind: nat_gateway
+    provider: aws
+    cloudAccountRef: aws-prod
+    routingDomainRef: aws-prod
+  # 開発用テーブルには本番・VPN の経路を伝播しない。
+  routeTables:
+  - logicalKey: rtb-tgw-prod
+    name: rtb-tgw-prod
+    kind: transit_gateway
+    routingDomainRef: tgw
+    entries:
+    - logicalKey: to-dc
+      destination: 172.20.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: vpn-aws
+      origin: bgp
+    - logicalKey: to-prod
+      destination: 172.16.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: att-prod
+      origin: static
+  - logicalKey: rtb-tgw-isolated-dev
+    name: rtb-tgw-isolated-dev
+    kind: transit_gateway
+    routingDomainRef: tgw
+    entries: []
+  natPools:
+  - logicalKey: shared-egress
+    name: 共有サービス向け送信元プール
+    addressSpaceRef: transit
+    members:
+    - logicalKey: egress-range
+      startIp: 172.21.1.10
+      endIp: 172.21.1.30
+  # 東京側では送信元と宛先を同時変換する。静的写像はホスト部を保持する。
+  natPolicies:
+  - logicalKey: dc-boundary
+    name: オンプレ境界の双方向変換
+    rules:
+    - logicalKey: dc-twice
+      mode: twice_nat
+      priority: 10
+      matchSrcSpaceRef: onprem-prod
+      matchSrcCidr: 10.0.0.0/16
+      translateSrcSpaceRef: transit
+      translateSrcCidr: 172.20.0.0/16
+      preserveHostBits: true
+      reversible: true
+      matchDstSpaceRef: transit
+      matchDstCidr: 172.16.0.0/16
+      translateDstSpaceRef: aws-prod
+      translateDstCidr: 10.0.0.0/16
+  - logicalKey: aws-boundary
+    name: 本番アドレスの中継空間への変換
+    rules:
+    - logicalKey: prod-static
+      mode: static_prefix
+      priority: 10
+      matchSrcSpaceRef: aws-prod
+      matchSrcCidr: 10.0.0.0/16
+      translateSrcSpaceRef: transit
+      translateSrcCidr: 172.16.0.0/16
+      preserveHostBits: true
+      reversible: true
+      matchDstSpaceRef: transit
+      matchDstCidr: 172.20.0.0/16
+    - logicalKey: shared-pool
+      priority: 20
+      mode: dynamic_pool
+      matchDstSpaceRef: azure-hub
+      matchDstCidr: 10.50.0.0/16
+      translateSrcPoolRef: shared-egress
+      translateSrcSpaceRef: transit
+    - logicalKey: egress-pat
+      priority: 30
+      mode: masquerade
+      matchSrcSpaceRef: aws-prod
+      translateSrcSpaceRef: transit
+      translateSrcCidr: 172.16.255.254/32
+  # 旧式 FW のポリシーが未収集のため、他で遮断が確定しない経路は indeterminate になる。
+  securityPolicies:
+  - logicalKey: legacy-fw
+    name: 東京の旧式ファイアウォール
+    kind: onprem_firewall
+    completeness: incomplete
+    defaultInboundAction: unknown
+    defaultOutboundAction: unknown
+  attachments:
+  - logicalKey: att-prod
+    name: att-prod
+    kind: tgw_vpc
+    networkRef: aws-prod
+    networkFunctionRef: tgw
+    routingDomainRef: tgw
+    associatedRouteTableRef: rtb-tgw-prod
+    propagateTo:
+    - rtb-tgw-prod
+    status: active
+  - logicalKey: att-dev
+    name: att-dev
+    kind: tgw_vpc
+    networkRef: aws-dev
+    networkFunctionRef: tgw
+    routingDomainRef: tgw
+    associatedRouteTableRef: rtb-tgw-isolated-dev
+    propagateTo:
+    - rtb-tgw-isolated-dev
+    status: active
+  - logicalKey: vpn-dc
+    name: 東京側 VPN
+    kind: router_interface
+    networkRef: onprem-prod
+    networkFunctionRef: dc-fw
+    routingDomainRef: onprem-prod
+    outboundNatPolicyRef: dc-boundary
+    securityPolicyRef: legacy-fw
+    status: active
+  - logicalKey: vpn-aws
+    name: 本番中継 VPN
+    kind: tgw_vpn
+    networkFunctionRef: tgw
+    routingDomainRef: tgw
+    associatedRouteTableRef: rtb-tgw-prod
+    propagateTo:
+    - rtb-tgw-prod
+    status: active
+  - logicalKey: nat-aws
+    name: 本番プライベート NAT
+    kind: nat_attachment
+    networkRef: aws-prod
+    networkFunctionRef: private-nat
+    outboundNatPolicyRef: aws-boundary
+    status: active
+  connections:
+  - logicalKey: tokyo-vpn
+    name: 東京・AWS 間の閉域 VPN
+    kind: vpn
+    sourceAttachmentRef: vpn-dc
+    targetAttachmentRef: vpn-aws
+    bgpEnabled: true
+    status: active
+  # VPN 対向へは実アドレスではなく変換後の東京側プレフィックスを広告する。
+  routeAdvertisements:
+  - logicalKey: dc-bgp
+    originSpaceRef: onprem-prod
+    originPrefix: 10.0.0.0/16
+    advertisedSpaceRef: transit
+    advertisedPrefix: 172.20.0.0/16
+    viaAttachmentRef: vpn-dc
+    viaConnectionRef: tokyo-vpn
+    protocol: bgp
+    natRuleRef: dc-twice
+    status: active
