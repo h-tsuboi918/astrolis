@@ -1,4 +1,4 @@
-name: スキーマ検証
+name: スキーマ・アプリ統合検証
 on:
   push:
     branches: [main]
@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   verify-schemas:
+    name: スキーマ・DDL・OpenAPI 検証
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -37,3 +38,42 @@ jobs:
           REQUIRE_DB: '1'
           DATABASE_URL: postgres://astrolis_test:ci_ephemeral_test@127.0.0.1:5432/astrolis_verify
         run: bash scripts/verify-schemas.sh
+
+  verify-app:
+    name: Go バックエンド・React フロントエンド検証
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: astrolis_migrator
+          POSTGRES_DB: astrolis
+          POSTGRES_PASSWORD: ci_migrator_ephemeral_pw
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U astrolis_migrator -d astrolis"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: フロントエンド型チェック・テスト・ビルド
+        run: |
+          npm --prefix web ci
+          npm --prefix web run typecheck
+          npm --prefix web test
+          npm --prefix web run build
+      - name: Go 静的検査・単体・DB 統合テストおよびビルド
+        env:
+          TEST_DATABASE_URL: postgres://astrolis_migrator:ci_migrator_ephemeral_pw@127.0.0.1:5432/astrolis?sslmode=disable
+        run: |
+          go vet ./...
+          go test -v -race ./...
+          go build -o bin/astrolis ./cmd/astrolis

@@ -111,11 +111,32 @@ spec:
     cidr: 172.21.0.0/16
     role: nat_pool
     status: active
+  - logicalKey: azure-shared-subnet
+    addressSpaceRef: azure-hub
+    parentRef: azure-hub
+    cidr: 10.50.1.0/24
+    role: subnet
+    status: active
   ipAddresses:
   - logicalKey: dc-web
     addressSpaceRef: onprem-prod
     prefixRef: dc-app
     address: 10.0.1.25
+    status: active
+  - logicalKey: aws-app-server
+    addressSpaceRef: aws-prod
+    prefixRef: app-a
+    address: 10.0.10.10
+    status: active
+  - logicalKey: aws-dev-server
+    addressSpaceRef: aws-dev
+    prefixRef: aws-dev
+    address: 10.0.0.50
+    status: active
+  - logicalKey: azure-dns-api
+    addressSpaceRef: azure-hub
+    prefixRef: azure-shared-subnet
+    address: 10.50.1.10
     status: active
   networks:
   - logicalKey: onprem-prod
@@ -169,6 +190,12 @@ spec:
     provider: aws
     cloudAccountRef: aws-prod
     routingDomainRef: aws-prod
+  - logicalKey: azure-vpngw
+    name: Azure VPN ゲートウェイ
+    kind: vpn_gateway
+    provider: azure
+    cloudAccountRef: azure-hub
+    routingDomainRef: azure-hub
   # 開発用テーブルには本番・VPN の経路を伝播しない。
   routeTables:
   - logicalKey: rtb-tgw-prod
@@ -185,6 +212,56 @@ spec:
       destination: 172.16.0.0/16
       nextHopKind: attachment
       nextHopAttachmentRef: att-prod
+      origin: static
+    - logicalKey: to-azure
+      destination: 10.50.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: vpn-tgw-azure
+      origin: static
+    - logicalKey: to-aws-pool
+      destination: 172.21.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: att-prod
+      origin: static
+  - logicalKey: rtb-aws-prod
+    name: AWS 本番経路表
+    kind: main
+    routingDomainRef: aws-prod
+    entries:
+    - logicalKey: aws-to-dc
+      destination: 172.20.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: att-prod
+      origin: static
+    - logicalKey: aws-to-azure
+      destination: 10.50.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: nat-aws
+      origin: static
+  - logicalKey: rtb-onprem-prod
+    name: 東京経路表
+    kind: vrf
+    routingDomainRef: onprem-prod
+    entries:
+    - logicalKey: to-aws
+      destination: 172.16.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: vpn-dc
+      origin: static
+  - logicalKey: rtb-azure-hub
+    name: Azure 共有サービス経路表
+    kind: main
+    routingDomainRef: azure-hub
+    entries:
+    - logicalKey: azure-to-aws-pool
+      destination: 172.21.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: vpn-azure
+      origin: static
+    - logicalKey: azure-to-aws-alias
+      destination: 172.16.0.0/16
+      nextHopKind: attachment
+      nextHopAttachmentRef: vpn-azure
       origin: static
   - logicalKey: rtb-tgw-isolated-dev
     name: rtb-tgw-isolated-dev
@@ -237,6 +314,7 @@ spec:
       matchDstSpaceRef: azure-hub
       matchDstCidr: 10.50.0.0/16
       translateSrcPoolRef: shared-egress
+      stateful: true
       translateSrcSpaceRef: transit
     - logicalKey: egress-pat
       priority: 30
@@ -252,6 +330,58 @@ spec:
     completeness: incomplete
     defaultInboundAction: unknown
     defaultOutboundAction: unknown
+  - logicalKey: aws-prod-sg
+    name: AWS 本番セキュリティグループ
+    cloudAccountRef: aws-prod
+    kind: security_group
+    completeness: complete
+    defaultInboundAction: deny
+    defaultOutboundAction: deny
+    rules:
+    - logicalKey: aws-sg-https-out
+      direction: outbound
+      priority: 10
+      action: allow
+      protocol: tcp
+      dstSpaceRef: azure-hub
+      dstCidr: 10.50.1.0/24
+      dstPorts: {from: 443, to: 443}
+      stateful: true
+    - logicalKey: aws-sg-https-in
+      direction: inbound
+      priority: 20
+      action: allow
+      protocol: tcp
+      srcSpaceRef: azure-hub
+      srcCidr: 10.50.1.0/24
+      dstPorts: {from: 443, to: 443}
+      stateful: true
+  - logicalKey: azure-hub-nsg
+    name: Azure 共有サービス NSG
+    cloudAccountRef: azure-hub
+    kind: nsg
+    completeness: complete
+    defaultInboundAction: deny
+    defaultOutboundAction: deny
+    rules:
+    - logicalKey: azure-nsg-https-in
+      direction: inbound
+      priority: 10
+      action: allow
+      protocol: tcp
+      srcSpaceRef: transit
+      srcCidr: 172.21.0.0/16
+      dstPorts: {from: 443, to: 443}
+      stateful: true
+    - logicalKey: azure-nsg-https-out
+      direction: outbound
+      priority: 20
+      action: allow
+      protocol: tcp
+      dstSpaceRef: transit
+      dstCidr: 172.21.0.0/16
+      dstPorts: {from: 443, to: 443}
+      stateful: true
   attachments:
   - logicalKey: att-prod
     name: att-prod
@@ -296,7 +426,25 @@ spec:
     kind: nat_attachment
     networkRef: aws-prod
     networkFunctionRef: private-nat
+    securityPolicyRef: aws-prod-sg
     outboundNatPolicyRef: aws-boundary
+    status: active
+  - logicalKey: vpn-azure
+    name: Azure 側 VPN
+    kind: router_interface
+    networkRef: azure-hub
+    networkFunctionRef: azure-vpngw
+    routingDomainRef: azure-hub
+    securityPolicyRef: azure-hub-nsg
+    status: active
+  - logicalKey: vpn-tgw-azure
+    name: Azure 向け中継 VPN
+    kind: tgw_vpn
+    networkFunctionRef: tgw
+    routingDomainRef: tgw
+    associatedRouteTableRef: rtb-tgw-prod
+    propagateTo:
+    - rtb-tgw-prod
     status: active
   connections:
   - logicalKey: tokyo-vpn
@@ -304,6 +452,13 @@ spec:
     kind: vpn
     sourceAttachmentRef: vpn-dc
     targetAttachmentRef: vpn-aws
+    bgpEnabled: true
+    status: active
+  - logicalKey: aws-azure-vpn
+    name: AWS・Azure 間の閉域 VPN
+    kind: vpn
+    sourceAttachmentRef: vpn-tgw-azure
+    targetAttachmentRef: vpn-azure
     bgpEnabled: true
     status: active
   # VPN 対向へは実アドレスではなく変換後の東京側プレフィックスを広告する。

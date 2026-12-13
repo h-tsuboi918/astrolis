@@ -1,0 +1,14 @@
+-- アプリケーション用の拡張と最小権限ロールを用意する。
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'astrolis_app') THEN
+        CREATE ROLE astrolis_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'astrolis_local_dev_pw';
+    END IF;
+END
+$$;
+GRANT CONNECT ON DATABASE astrolis TO astrolis_app;
+GRANT USAGE ON SCHEMA public TO astrolis_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE astrolis_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO astrolis_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE astrolis_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO astrolis_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE astrolis_migrator IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO astrolis_app;

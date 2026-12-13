@@ -32,3 +32,8 @@ __pycache__/
 .vscode/
 .serena/
 *.swp
+
+# Go の埋め込みに必要な初期アセット
+!web/dist/
+web/dist/*
+!web/dist/index.html
