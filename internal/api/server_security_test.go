@@ -81,6 +81,38 @@ func noAuthHandler(t *testing.T) http.Handler {
 	return handler
 }
 
+func TestStaticHandlerDoesNotConflictWithAPI(t *testing.T) {
+	static := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	handler, err := New(nil, Config{
+		Address: "127.0.0.1:8080", AuthMode: "none", AllowNoAuth: true, Static: static,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{"/", "/assets/app.js"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusAccepted {
+			t.Errorf("GET %s の静的応答 = %d, 期待値 %d", path, rec.Code, http.StatusAccepted)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
+		t.Errorf("POST / の応答が不正です: %d %q", rec.Code, rec.Header().Get("Allow"))
+	}
+
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("API 応答 = %d, 期待値 %d", rec.Code, http.StatusOK)
+	}
+}
+
 func TestSecurityHeadersAndRateLimit(t *testing.T) {
 	handler := noAuthHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)

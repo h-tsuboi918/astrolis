@@ -94,10 +94,14 @@ func New(store Store, config Config) (http.Handler, error) {
 	})
 	router.Handle("/api/", s.authenticate(api))
 	if config.Static != nil {
-		router.Handle("GET /", s.authenticate(config.Static))
-		router.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Allow", "GET, HEAD")
-			problem(w, http.StatusMethodNotAllowed, "許可されていないメソッドです", "GET または HEAD を指定してください。")
+		static := s.authenticate(config.Static)
+		router.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				problem(w, http.StatusMethodNotAllowed, "許可されていないメソッドです", "GET または HEAD を指定してください。")
+				return
+			}
+			static.ServeHTTP(w, r)
 		})
 	} else {
 		router.HandleFunc("/", notFound)
