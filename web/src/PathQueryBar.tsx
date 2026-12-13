@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState } from 'react'
 import type { SnapshotExport, TraceRequest } from './contracts'
 
 export type Endpoint = { spaceId: string; address: string }
@@ -39,47 +39,50 @@ function EndpointField({ label, value, change, snapshot }: {
   </fieldset>
 }
 
-export function PathQueryBar({ snapshot, from, to, setFrom, setTo, run, clear, busy, report }: {
+export const defaultTraceSettings = { protocol: 'tcp', port: '443' } satisfies TraceSettings
+export type TraceSettings = { protocol: TraceRequest['protocol']; port: string }
+
+export function buildTraceQuery(from: Endpoint, to: Endpoint, { protocol, port }: TraceSettings): TraceRequest {
+  const src = parseEndpoint(from.address)
+  const dst = parseEndpoint(to.address)
+  const dstPort = dst.port ?? (protocol === 'icmp' || !port ? undefined : Number(port))
+  if (dstPort !== undefined && (!Number.isInteger(dstPort) || dstPort < 0 || dstPort > 65535)) {
+    throw new Error('ポートは 0 から 65535 の範囲で指定してください。')
+  }
+  return { srcSpaceId: from.spaceId, srcIp: src.ip, srcPort: src.port, dstSpaceId: to.spaceId,
+    dstIp: dst.ip, dstPort, protocol, autoResolveAlias: true }
+}
+
+export function PathQueryBar({ snapshot, from, to, setFrom, setTo, settings, setSettings, submit, clear, busy }: {
   snapshot: SnapshotExport; from: Endpoint; to: Endpoint
   setFrom: (value: Endpoint) => void; setTo: (value: Endpoint) => void
-  run: (query: TraceRequest) => void; clear: () => void; busy: boolean; report: (error: unknown) => void
+  settings: TraceSettings; setSettings: (value: TraceSettings) => void
+  submit: (from: Endpoint, to: Endpoint, settings: TraceSettings) => void; clear: () => void; busy: boolean
 }) {
-  const [protocol, setProtocol] = useState<TraceRequest['protocol']>('tcp')
-  const [port, setPort] = useState('443')
   const [preset, setPreset] = useState('')
   const ids = snapshot.resourceIds.addressSpaces ?? {}
+  const { protocol, port } = settings
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    try {
-      const src = parseEndpoint(from.address)
-      const dst = parseEndpoint(to.address)
-      run({ srcSpaceId: from.spaceId, srcIp: src.ip, srcPort: src.port, dstSpaceId: to.spaceId,
-        dstIp: dst.ip, dstPort: dst.port ?? (protocol === 'icmp' || !port ? undefined : Number(port)),
-        protocol, autoResolveAlias: true })
-    } catch (error) {
-      report(error)
-    }
-  }
-
-  return <form className="path-bar" aria-label="通信経路の解析" onSubmit={submit}>
+  return <form className="path-bar" aria-label="通信経路の解析" onSubmit={event => { event.preventDefault(); submit(from, to, settings) }}>
     <EndpointField label="From" value={from} snapshot={snapshot} change={setFrom} />
     <span className="path-arrow" aria-hidden="true">→</span>
     <EndpointField label="To" value={to} snapshot={snapshot} change={setTo} />
-    <label>プロトコル<select value={protocol} onChange={event => setProtocol(event.target.value as TraceRequest['protocol'])}>
+    <label>プロトコル<select value={protocol} onChange={event => setSettings({ ...settings, protocol: event.target.value as TraceRequest['protocol'] })}>
       <option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option>
     </select></label>
     <label>宛先ポート<input className="port mono" type="number" min={0} max={65535} value={port}
-      disabled={protocol === 'icmp'} onChange={event => setPort(event.target.value)} /></label>
+      disabled={protocol === 'icmp'} onChange={event => setSettings({ ...settings, port: event.target.value })} /></label>
     <label>代表経路<select value={preset} onChange={event => {
       const value = event.target.value
       setPreset(value)
       if (!value) return
       const example = presets[Number(value)]
-      setFrom({ spaceId: ids[example.from], address: example.src })
-      setTo({ spaceId: ids[example.to], address: example.dst })
-      setProtocol('tcp')
-      setPort('443')
+      const source = { spaceId: ids[example.from], address: example.src }
+      const target = { spaceId: ids[example.to], address: example.dst }
+      setFrom(source)
+      setTo(target)
+      setSettings(defaultTraceSettings)
+      submit(source, target, defaultTraceSettings)
     }}>
       <option value="">経路を選択</option>
       {presets.map((example, index) => <option key={example.label} value={index}
@@ -88,7 +91,7 @@ export function PathQueryBar({ snapshot, from, to, setFrom, setTo, run, clear, b
     <div className="path-actions">
       <button className="primary" disabled={busy}>{busy ? '解析中…' : '経路を解析'}</button>
       <button type="button" onClick={() => {
-        setFrom(emptyEndpoint); setTo(emptyEndpoint); setPreset(''); setPort('443'); setProtocol('tcp'); clear()
+        setFrom(emptyEndpoint); setTo(emptyEndpoint); setPreset(''); setSettings(defaultTraceSettings); clear()
       }}>クリア</button>
     </div>
   </form>

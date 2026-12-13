@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow,
   getSmoothStepPath, useNodesState, useReactFlow, type Edge, type EdgeProps,
-  type Node, type NodeProps, type Connection } from '@xyflow/react'
+  type Node, type NodeProps, type Connection, type OnNodesChange } from '@xyflow/react'
 import type { Hop, Layout, Position as SavedPosition, TopologyEdge, TopologyNode, Viewport } from './contracts'
-import type { Geometry } from './layout'
+import { clampChildPosition, fitParentBounds, hasEndpointActions, type Geometry } from './layout'
 import { verdicts } from './trace'
 
 export const natLabels: Record<string, string> = {
@@ -20,6 +20,8 @@ type NodeData = {
   hops: Hop[]
   folded: boolean
   canFold: boolean
+  container: boolean
+  dimmed: boolean
   select: () => void
   toggle: () => void
   endpoint?: (direction: 'from' | 'to') => void
@@ -32,13 +34,13 @@ const nodeNames: Record<string, string> = {
   attachment: '接続境界', prefixBlock: 'プレフィックス', routeTableNode: 'ルートテーブル', traceHop: 'ホップ',
 }
 function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
-  const { node, focused, blocked, uncertain, hops, folded, canFold, select, toggle, endpoint } = data
+  const { node, focused, blocked, uncertain, hops, folded, canFold, container, dimmed, select, toggle, endpoint } = data
   const { data: d, type } = node
   const modes = d.natModes.map(mode => natLabels[mode] ?? mode)
   const translations = [...new Set(hops.flatMap(hop => hop.translationSummary ? [hop.translationSummary] : []))]
-  return <div className={`graph-node ${selected ? 'selected' : ''} ${focused ? 'highlighted' : ''} ${blocked ? 'blocked' : ''}`}
+  return <div className={`graph-node ${container ? 'is-container' : ''} ${dimmed ? container ? 'container-dimmed' : 'dimmed' : ''} ${selected ? 'selected' : ''} ${focused ? 'highlighted' : ''} ${blocked ? 'blocked' : ''}`}
     data-space={d.addressSpaceKey} data-kind={type}>
-    <Handle type="target" position={node.hop ? Position.Left : Position.Top} />
+    <Handle type="target" position={Position.Left} />
     <div className="node-heading">
       <span>{d.provider || nodeNames[type]}</span>
       {canFold && <button type="button" className="nodrag" aria-expanded={!folded} onClick={event => {
@@ -64,7 +66,7 @@ function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
       <button type="button" onClick={event => { event.stopPropagation(); endpoint('from') }}>From に設定</button>
       <button type="button" onClick={event => { event.stopPropagation(); endpoint('to') }}>To に設定</button>
     </div>}
-    <Handle type="source" position={node.hop ? Position.Right : Position.Bottom} />
+    <Handle type="source" position={Position.Right} />
   </div>
 }
 
@@ -98,9 +100,23 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
   const [rendered, setRendered, onNodesChange] = useNodesState<CanvasNode>([])
   const lastGeometry = useRef<Map<string, Geometry> | null>(null)
   const lastFocus = useRef<typeof focus>(undefined)
+  const positions = useMemo(() => trace ? geometry : fitParentBounds(nodes, geometry, layout.nodePositions),
+    [geometry, layout.nodePositions, nodes, trace])
+  const indexed = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes])
+
+  function constrain(id: string, position: SavedPosition) {
+    const parentId = indexed.get(id)?.parentId
+    const child = positions.get(id)
+    const parent = parentId ? positions.get(parentId) : undefined
+    return child && parent ? clampChildPosition(position, child, parent) : position
+  }
+
+  const changeNodes: OnNodesChange<CanvasNode> = changes => {
+    onNodesChange(changes.map(change => change.type === 'position' && change.position
+      ? { ...change, position: constrain(change.id, change.position) } : change))
+  }
 
   useEffect(() => {
-    const indexed = new Map(nodes.map(node => [node.id, node]))
     const parents = new Set(nodes.map(node => node.parentId))
     const spotlight = new Set(highlights)
     for (const id of highlights) {
@@ -111,35 +127,40 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
       }
     }
     setRendered(nodes.flatMap(node => {
-      const placed = geometry.get(node.id)
+      const placed = positions.get(node.id)
       if (!placed) return []
       const focused = spotlight.has(node.id)
       const folded = layout.collapsedNodes.includes(node.id)
-      const canFold = folded || parents.has(node.id)
+      const container = parents.has(node.id)
+      const canFold = folded || container
       return [{
         id: node.id,
         type: 'topology',
         parentId: node.parentId,
-        position: trace ? placed : layout.nodePositions[node.id] ?? placed,
-        style: { width: placed.width, height: placed.height, opacity: highlights.size && !focused ? 0.22 : 1 },
+        extent: node.parentId ? 'parent' : undefined,
+        position: placed,
+        style: { width: placed.width, height: placed.height },
         selected: selected === node.id,
         draggable: !trace,
         data: {
           node, focused, blocked: blocked === node.id, uncertain: !!uncertain?.has(node.id),
           hops: node.hop ? [node.hop] : hops.get(node.id) ?? [],
-          folded, canFold, select: () => selectNode(node.id), toggle: () => toggle(node.id, flow.getViewport()),
-          endpoint: node.id.startsWith('net:') || node.type === 'attachment'
+          folded, canFold, container, dimmed: highlights.size > 0 && !focused,
+          select: () => selectNode(node.id), toggle: () => toggle(node.id, flow.getViewport()),
+          endpoint: hasEndpointActions(node)
             ? direction => endpoint(node, direction) : undefined,
         },
       }]
     }))
-  }, [nodes, geometry, layout, selected, highlights, hops, blocked, uncertain, selectNode, toggle, endpoint, trace, setRendered, flow])
+  }, [nodes, indexed, positions, layout.collapsedNodes, selected, highlights, hops, blocked, uncertain, selectNode, toggle, endpoint, trace, setRendered, flow])
 
   useEffect(() => {
     if (!rendered.length || geometry === lastGeometry.current ||
       !rendered.every(node => geometry.has(node.id))) return
-    lastGeometry.current = geometry
-    const frame = requestAnimationFrame(() => { void flow.fitView({ padding: 0.12, maxZoom: 1 }) })
+    const frame = requestAnimationFrame(() => {
+      lastGeometry.current = geometry
+      void flow.fitView({ padding: 0.12, maxZoom: 1 })
+    })
     return () => cancelAnimationFrame(frame)
   }, [flow, geometry, rendered])
 
@@ -179,9 +200,9 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
   }), [edges, highlights, nodes, trace, traceEdges])
 
   return <ReactFlow<CanvasNode, CanvasEdge> nodes={rendered} edges={renderedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-    onNodesChange={onNodesChange} onNodeClick={(_, node) => selectNode(node.id)}
+    onNodesChange={changeNodes} onNodeClick={(_, node) => selectNode(node.id)}
     onEdgeClick={(_, edge) => selectEdge(edge.id)}
-    onNodeDragStop={(_, node) => save(node.id, node.position, flow.getViewport())}
+    onNodeDragStop={(_, node) => save(node.id, constrain(node.id, node.position), flow.getViewport())}
     onConnect={connect} nodesConnectable={!!connect} edgesReconnectable={false}
     deleteKeyCode={null} colorMode="system" minZoom={0.08} maxZoom={2} proOptions={{ hideAttribution: true }}
     ariaLabelConfig={{

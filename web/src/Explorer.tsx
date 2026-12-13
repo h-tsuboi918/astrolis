@@ -7,7 +7,7 @@ import { views, type Hop, type Layout, type LookupResult, type SnapshotExport, t
 import { ResourceDialog, YamlDialog, type EditTarget } from './Dialogs'
 import { LookupDetails, NodeDetails, nodeAttachments, TraceDetails } from './Inspector'
 import { autoLayout, visibleGraph, type Geometry } from './layout'
-import { emptyEndpoint, PathQueryBar } from './PathQueryBar'
+import { buildTraceQuery, defaultTraceSettings, emptyEndpoint, PathQueryBar, type Endpoint, type TraceSettings } from './PathQueryBar'
 import { packetLabel, spaceNames, traceRows } from './trace'
 
 const emptyLayout: Layout = { nodePositions: {}, collapsedNodes: [], viewport: { x: 0, y: 0, zoom: 1 } }
@@ -74,6 +74,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
   const [attachmentKey, setAttachmentKey] = useState('')
   const [from, setFrom] = useState(emptyEndpoint)
   const [to, setTo] = useState(emptyEndpoint)
+  const [traceSettings, setTraceSettings] = useState<TraceSettings>(defaultTraceSettings)
   const [trace, setTrace] = useState<TraceResult>()
   const [busy, setBusy] = useState(false)
   const [inspector, setInspector] = useState<'detail' | 'trace'>('detail')
@@ -237,6 +238,15 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
     setRevision(value => value + 1)
   }
 
+  function submitTrace(source: Endpoint, target: Endpoint, settings: TraceSettings) {
+    if (!source.spaceId || !source.address.trim() || !target.spaceId || !target.address.trim()) return
+    try {
+      void run(buildTraceQuery(source, target, settings))
+    } catch (error) {
+      report(error)
+    }
+  }
+
   function endpoint(node: GraphNode, direction: 'from' | 'to') {
     if (!snapshot) return
     const related = nodeAttachments(snapshot, projection?.nodes.find(item => item.id === node.id))
@@ -250,8 +260,14 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
       return
     }
     setError('')
-    const update = direction === 'from' ? setFrom : setTo
-    update({ spaceId, address })
+    const value = { spaceId, address }
+    if (direction === 'from') {
+      setFrom(value)
+      submitTrace(value, to, traceSettings)
+    } else {
+      setTo(value)
+      submitTrace(from, value, traceSettings)
+    }
   }
 
   function connect(connection: Connection) {
@@ -276,7 +292,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
 
   return <>
     {snapshot && <PathQueryBar snapshot={snapshot} from={from} to={to} setFrom={setFrom} setTo={setTo}
-      run={query => void run(query)} clear={clearTrace} busy={busy} report={report} />}
+      settings={traceSettings} setSettings={setTraceSettings} submit={submitTrace} clear={clearTrace} busy={busy} />}
     {error && <div className="status-banner danger" role="alert"><span>{error}</span>
       <button type="button" onClick={() => setError('')}>閉じる</button></div>}
     <div className="workspace-body">

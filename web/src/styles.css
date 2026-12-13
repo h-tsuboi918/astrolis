@@ -168,20 +168,37 @@ label > :is(select, input, textarea) { color: var(--ink); }
 .packet dt { color: var(--muted); }
 mark { color: var(--signal); background: var(--signal-soft); border-radius: 2px; padding-inline: 2px; }
 
-.graph-node { position: relative; height: 100%; width: 100%; padding: 8px 10px;
+.graph-node { position: relative; box-sizing: border-box; height: 100%; width: 100%; padding: 8px 10px;
   border: 1px solid var(--line); border-inline-start: 4px solid var(--space, var(--line));
-  border-radius: 8px; color: var(--ink); background: var(--panel); font-size: 0.875rem; }
-.graph-node:is([data-kind="cloudAccount"], [data-kind="networkGroup"]) {
+  border-radius: 8px; color: var(--ink); background: var(--panel); font-size: 0.875rem; line-height: 20px; }
+.graph-node.is-container {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); grid-template-rows: 20px 20px 20px;
+  padding-block: 4px;
+  align-items: center; column-gap: 8px;
   background: color-mix(in srgb, var(--surface) 89%, transparent);
+}
+.is-container .node-heading { grid-column: 1 / -1; min-height: 0; align-items: center; }
+.is-container .node-name { grid-row: 2; grid-column: 1 / -1; }
+.is-container:has(.node-actions) .node-name { grid-column: 1; }
+.is-container .node-actions { grid-row: 2; grid-column: 2; margin-top: 0; flex-wrap: nowrap; }
+.is-container .node-address { grid-row: 3; grid-column: 1; }
+.is-container .node-badges { grid-row: 3; grid-column: 2; margin-top: 0; flex-wrap: nowrap; overflow: hidden; }
+.is-container .node-badges:not(.node-address + .node-badges) { grid-column: 1 / -1; }
+.is-container .node-badges > * { min-width: 0; }
+.graph-node.dimmed { opacity: 0.22; }
+.graph-node.container-dimmed {
+  border-color: color-mix(in srgb, var(--line) 55%, transparent);
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
 }
 .graph-node.selected, .graph-node.highlighted { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-soft); }
 .graph-node.blocked { border-color: var(--danger); }
 .node-heading { display: flex; min-height: 27px; justify-content: space-between; align-items: flex-start; color: var(--muted); font-size: 0.8125rem; }
-.node-heading button, .node-actions button, .tag { font-size: 0.8125rem; padding: 1px 5px; }
+.node-heading button, .node-actions button, .tag { font-size: 0.8125rem; line-height: 16px; padding: 1px 5px; }
 .node-name, .node-address { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-address { color: var(--space, var(--muted)); font-size: 0.8125rem; }
 .node-badges, .node-actions { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; align-items: center; }
-.tag { border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
+.graph-node:not(.is-container) .node-badges > * { max-width: calc((100% - 3px) / 2); }
+.tag { border: 1px solid currentColor; border-radius: 4px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nat { color: var(--signal); background: var(--signal-soft); }
 .wire-label { position: absolute; padding: 3px 6px; max-width: 240px; text-align: center;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px;

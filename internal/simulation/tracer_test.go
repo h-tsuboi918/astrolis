@@ -3,6 +3,7 @@ package simulation
 import (
 	"net/netip"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/h-tsuboi918/astrolis/internal/model"
@@ -21,10 +22,11 @@ func TestHybridTrace(t *testing.T) {
 	for _, tc := range []struct {
 		name, srcSpace, src, dstSpace, dst string
 		status, natRule, blocked, unknown  string
+		functions                          []string
 	}{
-		{"旧式ファイアウォールを含む両側 NAT", "onprem-prod", "10.0.1.25", "aws-prod", "10.0.10.10", indeterminate, "dc-twice", "", "att:vpn-dc"},
-		{"本番と開発の経路分離", "aws-prod", "10.0.10.10", "aws-dev", "10.0.0.50", unreachable, "", "net:aws-prod", ""},
-		{"動的 NAT プールとステートフルな復路", "aws-prod", "10.0.10.10", "azure-hub", "10.50.1.10", reachable, "shared-pool", "", ""},
+		{"旧式ファイアウォールを含む両側 NAT", "onprem-prod", "10.0.1.25", "aws-prod", "10.0.10.10", indeterminate, "dc-twice", "", "att:vpn-dc", []string{"fn:tgw", "fn:dc-fw"}},
+		{"本番と開発の経路分離", "aws-prod", "10.0.10.10", "aws-dev", "10.0.0.50", unreachable, "", "net:aws-prod", "", nil},
+		{"動的 NAT プールとステートフルな復路", "aws-prod", "10.0.10.10", "azure-hub", "10.50.1.10", reachable, "shared-pool", "", "", []string{"fn:tgw", "fn:private-nat", "fn:azure-vpngw"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result := Trace(doc, Request{
@@ -45,6 +47,11 @@ func TestHybridTrace(t *testing.T) {
 			if tc.natRule != "" && !hasTranslation(result.ForwardHops.Root, tc.natRule) {
 				t.Errorf("ルール %s の NAT 変換がありません", tc.natRule)
 			}
+			for _, id := range tc.functions {
+				if !slices.Contains(result.HighlightNodeIDs, id) {
+					t.Errorf("経路上のネットワーク機能 %s がハイライトされていません", id)
+				}
+			}
 			switch tc.status {
 			case indeterminate:
 				if len(result.IndeterminateAtNodeIDs) != 1 || result.IndeterminateAtNodeIDs[0] != tc.unknown {
@@ -60,6 +67,21 @@ func TestHybridTrace(t *testing.T) {
 			}
 		})
 	}
+	t.Run("AWS 本番から東京 DC への逆方向", func(t *testing.T) {
+		result := Trace(doc, Request{SrcSpaceID: "aws-prod", SrcIP: "10.0.10.10", SrcPort: 49152,
+			DstSpaceID: "onprem-prod", DstIP: "10.0.1.25", DstPort: 443, Protocol: "tcp"})
+		if result.Status != indeterminate || result.ReturnPath.Root == nil {
+			t.Fatalf("逆方向の判定が不正です (%s): %s", result.Status, result.Summary)
+		}
+	})
+	t.Run("宛先ポート 0 は HTTPS の許可条件に一致しない", func(t *testing.T) {
+		result := Trace(doc, Request{SrcSpaceID: "aws-prod", SrcIP: "10.0.10.10", SrcPort: 49152,
+			DstSpaceID: "azure-hub", DstIP: "10.50.1.10", DstPort: 0, Protocol: "tcp"})
+		if result.Status != unreachable || result.BlockedAtNodeID != "att:nat-aws" {
+			t.Fatalf("宛先ポート 0 の判定が不正です (%s、%s): %s", result.Status, result.BlockedAtNodeID, result.Summary)
+		}
+	})
+
 }
 
 func hasTranslation(hop *Hop, rule string) bool {

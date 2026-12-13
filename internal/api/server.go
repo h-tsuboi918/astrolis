@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/h-tsuboi918/astrolis/internal/model"
@@ -282,15 +283,34 @@ func (s *server) trace(w http.ResponseWriter, r *http.Request) {
 	}
 	src, srcErr := netip.ParseAddr(req.SrcIP)
 	dst, dstErr := netip.ParseAddr(req.DstIP)
-	if !validID(req.SrcSpaceID) || !validID(req.DstSpaceID) || srcErr != nil || dstErr != nil ||
+	if !validSpaceKey(req.SrcSpaceID) || !validSpaceKey(req.DstSpaceID) || srcErr != nil || dstErr != nil ||
 		src.Zone() != "" || dst.Zone() != "" || req.SrcPort < 0 || req.SrcPort > 65535 || req.DstPort < 0 || req.DstPort > 65535 ||
 		(req.Protocol != "tcp" && req.Protocol != "udp" && req.Protocol != "icmp") {
 		invalid(w, "送信元と宛先の空間、IP アドレス、ポート、プロトコルを確認してください。")
 		return
 	}
 	if doc := s.document(w, r); doc != nil {
+		var srcFound, dstFound bool
+		for _, space := range doc.Spec.AddressSpaces {
+			id := doc.ResourceID("addressSpaces", space.LogicalKey)
+			srcFound = srcFound || req.SrcSpaceID == space.LogicalKey || req.SrcSpaceID == id
+			dstFound = dstFound || req.DstSpaceID == space.LogicalKey || req.DstSpaceID == id
+		}
+		if !srcFound {
+			invalid(w, "送信元のアドレス空間が見つかりません。スナップショット内の空間を指定してください。")
+			return
+		}
+		if !dstFound {
+			invalid(w, "宛先のアドレス空間が見つかりません。スナップショット内の空間を指定してください。")
+			return
+		}
 		writeJSON(w, http.StatusOK, simulation.Trace(doc, req))
 	}
+}
+
+func validSpaceKey(value string) bool {
+	// 論理キーの上限はスナップショットのスキーマに合わせる。
+	return len(value) <= 63 && strings.TrimSpace(value) != "" && strings.IndexFunc(value, unicode.IsControl) == -1
 }
 
 func viewKind(w http.ResponseWriter, r *http.Request) string {

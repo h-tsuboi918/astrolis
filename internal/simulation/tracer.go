@@ -305,7 +305,12 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 		state := e.state(p, at)
 		hop := &Hop{HopIndex: i, InputState: state, State: state, Status: reachable, Reason: "次のホップへ転送します。", Children: []*Hop{}}
 		if at.attachment != "" {
-			hop.NodeID, hop.NodeKind, hop.NodeLabel = "att:"+at.attachment, "attachment", e.attachments[at.attachment].Name
+			attachment := e.attachments[at.attachment]
+			hop.NodeID, hop.NodeKind, hop.NodeLabel = "att:"+at.attachment, "attachment", attachment.Name
+			if attachment.NetworkFunctionRef != "" {
+				appendUnique(&e.result.HighlightNodeIDs, "fn:"+attachment.NetworkFunctionRef)
+				appendUnique(&e.result.HighlightEdgeIDs, "function:"+at.attachment)
+			}
 		} else if at.network != "" {
 			hop.NodeID, hop.NodeKind, hop.NodeLabel = "net:"+at.network, "networkGroup", e.networks[at.network].Name
 		}
@@ -459,9 +464,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 		}
 		if at.network != "" {
 			appendUnique(&e.result.HighlightEdgeIDs, "network:"+next)
-		} else if at.attachment != "" {
-			appendUnique(&e.result.HighlightEdgeIDs, "function:"+at.attachment)
-			appendUnique(&e.result.HighlightEdgeIDs, "function:"+next)
+
 		}
 		if at.attachment == "" && e.attachments[next].NetworkRef == at.network &&
 			e.attachments[next].AssociatedRouteTableRef != "" && len(e.connections[next]) == 0 {
