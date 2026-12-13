@@ -244,4 +244,7 @@ dialog::backdrop { background: rgb(5 15 25 / 60%); overflow: hidden; overscroll-
 .is-icon.selected .icon-medal, .is-icon.highlighted .icon-medal, .is-icon.has-translation .icon-medal {
   border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
 .is-icon.blocked .icon-medal { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent); }
-.is-icon .react-flow__handle { top: 28px; }
+.is-icon .react-flow__handle-left { left: calc(50% - 26px); top: 28px; }
+.is-icon .react-flow__handle-right { right: calc(50% - 26px); top: 28px; }
+.is-icon .react-flow__handle-top { top: 2px; left: 50%; }
+.is-icon .react-flow__handle-bottom { bottom: 0; left: 50%; }

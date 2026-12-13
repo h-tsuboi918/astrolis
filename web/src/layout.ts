@@ -4,6 +4,16 @@ import type { Position, TopologyEdge, TopologyNode } from './contracts'
 type LayoutNode = Pick<TopologyNode, 'id' | 'parentId'> & Partial<Pick<TopologyNode, 'type' | 'data'>>
 export type Geometry = Position & { width: number; height: number }
 
+export function chooseEdgeHandles(source: Geometry & { icon?: boolean }, target: Geometry & { icon?: boolean }, trace: boolean) {
+  if (trace) return { sourceHandle: 'right', targetHandle: 'left' }
+  const dx = target.x + target.width / 2 - (source.x + source.width / 2)
+  const dy = target.y + (target.icon ? 28 : target.height / 2) - (source.y + (source.icon ? 28 : source.height / 2))
+  if (Math.abs(dx) >= Math.abs(dy) * 0.75) {
+    return dx >= 0 ? { sourceHandle: 'right', targetHandle: 'left' } : { sourceHandle: 'left', targetHandle: 'right' }
+  }
+  return dy >= 0 ? { sourceHandle: 'bottom', targetHandle: 'top' } : { sourceHandle: 'top', targetHandle: 'bottom' }
+}
+
 const inset = 24
 const header = 72
 
@@ -98,8 +108,8 @@ export async function autoLayout(nodes: LayoutNode[], edges: TopologyEdge[], tra
       'elk.algorithm': 'layered',
       'elk.direction': 'RIGHT',
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.spacing.nodeNode': '36',
-      'elk.layered.spacing.nodeNodeBetweenLayers': trace ? '230' : '118',
+      'elk.spacing.nodeNode': '48',
+      'elk.layered.spacing.nodeNodeBetweenLayers': trace ? '190' : '148',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
     },
     children: [],

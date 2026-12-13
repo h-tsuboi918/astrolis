@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { autoLayout, clampChildPosition, fitParentBounds, visibleGraph, type Geometry } from './layout'
+import { autoLayout, chooseEdgeHandles, clampChildPosition, fitParentBounds, visibleGraph, type Geometry } from './layout'
+
+describe('接続位置の選択', () => {
+  const source = { x: 0, y: 0, width: 100, height: 100 }
+  it.each([
+    [200, 0, false, 'right', 'left'],
+    [-200, 0, false, 'left', 'right'],
+    [0, 200, false, 'bottom', 'top'],
+    [0, -200, false, 'top', 'bottom'],
+    [-200, 0, true, 'right', 'left'],
+  ])('相対位置 (%i, %i)、経路ビュー %s', (x, y, trace, sourceHandle, targetHandle) => {
+    expect(chooseEdgeHandles(source, { ...source, x, y }, trace)).toEqual({ sourceHandle, targetHandle })
+  })
+  it('アイコンの中心高さを使う', () => {
+    expect(chooseEdgeHandles({ ...source, height: 300, icon: true }, { ...source, x: 100 }, false))
+      .toEqual({ sourceHandle: 'right', targetHandle: 'left' })
+  })
+})
 
 const nodes = [
   { id: '孫', parentId: '子' },

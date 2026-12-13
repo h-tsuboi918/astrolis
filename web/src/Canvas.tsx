@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow,
+import { Background, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow,
   getSmoothStepPath, useNodesState, useReactFlow, type Edge, type EdgeProps,
   type Node, type NodeProps, type Connection, type OnNodesChange } from '@xyflow/react'
 import type { Hop, Layout, Position as SavedPosition, TopologyEdge, TopologyNode, Viewport } from './contracts'
-import { clampChildPosition, fitParentBounds, hasEndpointActions, type Geometry } from './layout'
+import { chooseEdgeHandles, clampChildPosition, fitParentBounds, hasEndpointActions, type Geometry } from './layout'
 import { packetAddress, verdicts } from './trace'
 
 export const natLabels: Record<string, string> = {
@@ -54,7 +54,8 @@ export function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
   const translations = [...new Set(hops.flatMap(hop => hop.translationSummary ? [hop.translationSummary] : []))]
   return <div className={`graph-node ${container && !icon ? 'is-container' : ''} ${icon ? 'is-icon' : ''} ${dimmed ? container ? 'container-dimmed' : 'dimmed' : ''} ${selected ? 'selected' : ''} ${focused ? 'highlighted' : ''} ${blocked ? 'blocked' : ''} ${translations.length > 0 ? 'has-translation' : ''}`}
     data-space={d.addressSpaceKey} data-kind={type}>
-    <Handle type="target" position={Position.Left} />
+    {[Position.Top, Position.Right, Position.Bottom, Position.Left].map(position =>
+      <Handle key={position} id={position} type="source" position={position} />)}
     {icon && <div className="icon-medal"><NodeIcon type={type} kind={d.resourceKind} /></div>}
     {(!icon || canFold) && <div className="node-heading">
       <span>{d.provider || nodeNames[type]}</span>
@@ -84,12 +85,11 @@ export function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
       <button type="button" onClick={event => { event.stopPropagation(); endpoint('from') }}>From に設定</button>
       <button type="button" onClick={event => { event.stopPropagation(); endpoint('to') }}>To に設定</button>
     </div>}
-    <Handle type="source" position={Position.Right} />
   </div>
 }
 
 function Wire({ label, markerEnd, style, ...edge }: EdgeProps<CanvasEdge>) {
-  const [path, x, y] = getSmoothStepPath(edge)
+  const [path, x, y] = getSmoothStepPath({ ...edge, borderRadius: 12 })
   return <>
     <BaseEdge id={edge.id} path={path} markerEnd={markerEnd} style={style} />
     {label && <EdgeLabelRenderer>
@@ -189,7 +189,27 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
     }
   }, [focus, flow, rendered])
 
-  const renderedEdges = useMemo<CanvasEdge[]>(() => edges.map(edge => {
+  const renderedEdges = useMemo<CanvasEdge[]>(() => {
+    const live = new Map(rendered.map(node => [node.id, node]))
+    function rect(id: string) {
+      const node = indexed.get(id)
+      const placed = positions.get(id)
+      if (!node || !placed) return undefined
+      let x = 0
+      let y = 0
+      let current: GraphNode | undefined = node
+      while (current) {
+        const position = live.get(current.id)?.position ?? positions.get(current.id)
+        if (!position) return undefined
+        x += position.x
+        y += position.y
+        current = current.parentId ? indexed.get(current.parentId) : undefined
+      }
+      return { ...placed, x, y, icon: node.type === 'networkFunction' || node.type === 'attachment' || node.type === 'routeTableNode' }
+    }
+    return edges.map(edge => {
+    const source = rect(edge.source)
+    const target = rect(edge.target)
     const { edgeKind, bgpAdvertisement, natSummary } = edge.data
     const isolated = edgeKind === 'isolated'
     const active = trace || !!traceEdges?.has(edge.id)
@@ -208,6 +228,7 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
     const opacity = filtered && !highlighted ? 0.22 : isolated && !active ? 0.65 : 1
     return {
       id: edge.id, source: edge.source, target: edge.target, type: 'topology', label,
+      ...(source && target ? chooseEdgeHandles(source, target, trace) : {}),
       animated: active, zIndex: active ? 20 : undefined,
       markerEnd: active ? { type: MarkerType.ArrowClosed, color: stroke, width: 18, height: 18 } : undefined,
       style: { stroke, strokeWidth: active ? 3.5 : emphasized ? 2.5 : 1.5, opacity,
@@ -215,13 +236,13 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
           : edge.id.startsWith('propagation:') ? '2 4' : undefined },
       data: { kind: edgeKind },
     }
-  }), [edges, highlights, nodes, trace, traceEdges])
+  }) }, [edges, highlights, nodes, trace, traceEdges, rendered, positions, indexed])
 
   return <ReactFlow<CanvasNode, CanvasEdge> nodes={rendered} edges={renderedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
     onNodesChange={changeNodes} onNodeClick={(_, node) => selectNode(node.id)}
     onEdgeClick={(_, edge) => selectEdge(edge.id)}
     onNodeDragStop={(_, node) => save(node.id, constrain(node.id, node.position), flow.getViewport())}
-    onConnect={connect} nodesConnectable={!!connect} edgesReconnectable={false}
+    onConnect={connect} connectionMode={ConnectionMode.Loose} nodesConnectable={!!connect} edgesReconnectable={false}
     deleteKeyCode={null} colorMode="system" minZoom={0.08} maxZoom={2} proOptions={{ hideAttribution: true }}
     ariaLabelConfig={{
       'node.a11yDescription.default': 'Enter またはスペースで選択します。',
