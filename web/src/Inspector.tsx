@@ -5,8 +5,9 @@ export function nodeAttachments(snapshot: SnapshotExport, node?: TopologyNode, e
   const spec = snapshot.document.spec
   const connection = spec.connections?.find(item => item.logicalKey === edge?.data.connectionKey)
   const endpoints = [edge?.source, edge?.target]
+  const attachmentKey = edge?.id.startsWith('attach:') ? edge.id.slice('attach:'.length) : undefined
   return (spec.attachments ?? []).filter(item =>
-    endpoints.includes('att:' + item.logicalKey) ||
+    attachmentKey === item.logicalKey || endpoints.includes('att:' + item.logicalKey) ||
     connection?.sourceAttachmentRef === item.logicalKey || connection?.targetAttachmentRef === item.logicalKey ||
     node?.id === 'att:' + item.logicalKey || node?.id === 'net:' + item.networkRef ||
     node?.id === 'fn:' + item.networkFunctionRef)
@@ -141,10 +142,30 @@ export function TraceDetails({ result, snapshot, focus }: {
 }) {
   const names = spaceNames(snapshot)
   const resolved = result.resolvedInitialDst
+  const { spec } = snapshot.document
+  const rows = traceRows(result.forwardHops.root)
+  const failure = (result.returnPath.status === result.status
+    ? traceRows(result.returnPath.root ?? null).find(({ hop }) => hop.status === result.status)
+    : undefined) ?? rows.find(({ hop }) => hop.status === result.status)
+  const hop = failure?.hop
+  const attachment = spec.attachments?.find(item => 'att:' + item.logicalKey === hop?.nodeId)
+  const networkFunction = spec.networkFunctions?.find(item => item.logicalKey === attachment?.networkFunctionRef)
+  const routeTable = spec.routeTables?.find(item => item.logicalKey === hop?.appliedRouteTableKey)
+  const policy = spec.securityPolicies?.find(item => item.logicalKey === hop?.appliedSecPolicyKey)
   return <>
     <section className="inspector-section">
       <h3 className={`verdict ${result.status}`}>{verdicts[result.status]}</h3>
       <p>{result.summary}</p>
+      {result.status !== 'reachable' && hop && <div className={`verdict-callout ${result.status}`}>
+        <h4>{result.status === 'unreachable' ? '遮断地点' : '判定不能地点'} · {networkFunction?.name || hop.nodeLabel || hop.nodeId || '送信元'}</h4>
+        <p>{hop.reason}</p>
+        <dl className="packet">
+          <dt>宛先</dt><dd>{names[hop.state.dstSpaceId] ?? hop.state.dstSpaceId} <code>{hop.state.dstIp}</code></dd>
+          {hop.appliedRouteTableKey && <><dt>経路表</dt><dd>{routeTable?.name || hop.appliedRouteTableKey} <code>{hop.appliedRouteDestination}</code></dd></>}
+          {hop.appliedSecPolicyKey && <><dt>セキュリティポリシー</dt><dd>{policy?.name || hop.appliedSecPolicyKey}</dd></>}
+          {hop.appliedNatRuleKey && <><dt>NAT ルール</dt><dd><code>{hop.appliedNatRuleKey}</code></dd></>}
+        </dl>
+      </div>}
       {resolved && <p>送信元視点の宛先エイリアス <code>{names[resolved.translatedSpaceId] ?? resolved.translatedSpaceId}: {resolved.translatedIp}</code> へ自動解決して解析しました。</p>}
       <h4>復路の対称性</h4>
       <p>{result.returnPath.root ? (result.returnPath.symmetric ? '対称' : '非対称') : '評価なし'} · {result.returnPath.summary}</p>
@@ -152,7 +173,7 @@ export function TraceDetails({ result, snapshot, focus }: {
     <section className="inspector-section">
       <h3>ホップ別アドレス変遷</h3>
       <ol className="timeline">
-        {traceRows(result.forwardHops.root).map(({ id, hop }) => <li key={id}>
+        {rows.map(({ id, hop }) => <li key={id}>
           <button type="button" className="hop-button" onClick={() => focus(id, hop.nodeId)}>
             <span className="hop-index">{hop.hopIndex + 1}</span><strong>{hop.nodeLabel || hop.nodeId || '送信元'}</strong>
             <small>{verdicts[hop.status]}</small>

@@ -31,7 +31,7 @@ function expectContainment(positions: Map<string, Geometry>) {
     const child = positions.get(node.id)!
     const parent = positions.get(node.parentId)!
     expect(child.x).toBeGreaterThanOrEqual(24)
-    expect(child.y).toBeGreaterThanOrEqual(72)
+    expect(child.y).toBeGreaterThanOrEqual(116)
     expect(child.x + child.width + 24).toBeLessThanOrEqual(parent.width)
     expect(child.y + child.height + 24).toBeLessThanOrEqual(parent.height)
   }
@@ -54,9 +54,23 @@ describe('構成図の親子レイアウト', () => {
     const child = automatic.get('子')!
     const placed = fitParentBounds(nodes, automatic, { 孫: { x: 1500, y: 1800 }, 子: { x: -80, y: 5 } })
     expect(placed.get('孫')).toMatchObject({ x: 1500, y: 1800 })
-    expect(placed.get('子')).toMatchObject({ x: 24, y: 72 })
+    expect(placed.get('子')).toMatchObject({ x: 24, y: 116 })
     expect(placed.get('子')!.width).toBeGreaterThan(child.width)
     expectContainment(placed)
+  })
+
+  it('親の拡張後に重なったルートを分離し、子の相対座標を保つ', () => {
+    const hierarchy = [
+      { id: '東京データセンター' }, { id: '東京の範囲', parentId: '東京データセンター' },
+      { id: 'AWS 開発' }, { id: '開発の範囲', parentId: 'AWS 開発' },
+    ]
+    const positions = new Map(hierarchy.map((node, i) => [node.id, {
+      x: [0, 100, 320, 24][i], y: node.parentId ? 116 : 0, width: 248, height: 150,
+    }]))
+    const placed = fitParentBounds(hierarchy, positions)
+    const tokyo = placed.get('東京データセンター')!
+    expect(placed.get('AWS 開発')!.x).toBeGreaterThanOrEqual(tokyo.x + tokyo.width)
+    expect(placed.get('開発の範囲')).toEqual(positions.get('開発の範囲'))
   })
 
   it.each([false, true])('リンクを左から右へ配置する（経路ビュー: %s）', async trace => {
@@ -88,8 +102,8 @@ describe('構成図の親子レイアウト', () => {
   })
 
   it('ドラッグ座標をヘッダーより下と右端の余白内に制限する', () => {
-    const child = { x: 24, y: 72, width: 248, height: 128 }
+    const child = { x: 24, y: 116, width: 248, height: 128 }
     const parent = { x: 0, y: 0, width: 500, height: 400 }
-    expect(clampChildPosition({ x: 900, y: 0 }, child, parent)).toEqual({ x: 228, y: 72 })
+    expect(clampChildPosition({ x: 900, y: 0 }, child, parent)).toEqual({ x: 228, y: 116 })
   })
 })

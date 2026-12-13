@@ -101,6 +101,12 @@ func matchNodes(doc *model.Snapshot, space string, ip netip.Addr) []string {
 	for _, n := range doc.Spec.Networks {
 		if n.AddressSpaceRef == space && slices.ContainsFunc(n.PrefixRefs, func(key string) bool { return parentKeys[key] }) {
 			out = append(out, "net:"+n.LogicalKey)
+			for _, a := range doc.Spec.Attachments {
+				id := logicalAttachmentNode(a)
+				if a.NetworkRef == n.LogicalKey && a.NetworkFunctionRef != "" && !slices.Contains(out, id) {
+					out = append(out, id)
+				}
+			}
 		}
 	}
 	return out
@@ -136,6 +142,9 @@ func Lookup(doc *model.Snapshot, ip netip.Addr) LookupResult {
 						base.AttachmentKey = a.LogicalKey
 					}
 					base.HighlightNodeIDs = append(base.HighlightNodeIDs, "att:"+a.LogicalKey)
+					if id := logicalAttachmentNode(a); a.NetworkFunctionRef != "" && !slices.Contains(base.HighlightNodeIDs, id) {
+						base.HighlightNodeIDs = append(base.HighlightNodeIDs, id)
+					}
 				}
 			}
 			for _, adv := range doc.Spec.RouteAdvertisements {

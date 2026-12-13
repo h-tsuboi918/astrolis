@@ -234,7 +234,7 @@ func Trace(doc *model.Snapshot, req Request) Result {
 	for _, hop := range []*Hop{e.result.ForwardHops.Root, e.result.ReturnPath.Root} {
 		for hop != nil {
 			appendUnique(&e.result.HighlightNodeIDs, hop.NodeID)
-			if hop.SecurityCompleteness == "incomplete" || hop.SecurityCompleteness == "partial" {
+			if hop.Status == indeterminate {
 				appendUnique(&e.result.IndeterminateAtNodeIDs, hop.NodeID)
 			}
 			if hop.Status == unreachable {
@@ -290,6 +290,18 @@ type walkResult struct {
 	boundaries          []string
 }
 
+func (e *engine) highlightAttachmentEdge(key string) {
+	a := e.attachments[key]
+	if a.NetworkRef == "" {
+		return
+	}
+	prefix := "network:"
+	if a.NetworkFunctionRef != "" {
+		prefix = "attach:"
+	}
+	appendUnique(&e.result.HighlightEdgeIDs, prefix+key)
+}
+
 func (e *engine) walk(p packet, start string, prior []session, returning bool) walkResult {
 	result := walkResult{}
 	remaining := slices.Clone(prior)
@@ -309,7 +321,6 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 			hop.NodeID, hop.NodeKind, hop.NodeLabel = "att:"+at.attachment, "attachment", attachment.Name
 			if attachment.NetworkFunctionRef != "" {
 				appendUnique(&e.result.HighlightNodeIDs, "fn:"+attachment.NetworkFunctionRef)
-				appendUnique(&e.result.HighlightEdgeIDs, "function:"+at.attachment)
 			}
 		} else if at.network != "" {
 			hop.NodeID, hop.NodeKind, hop.NodeLabel = "net:"+at.network, "networkGroup", e.networks[at.network].Name
@@ -372,7 +383,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 				}
 				e.describeNAT(hop, policy, rule, before, p)
 				if rule != "" && !translated {
-					hop.Status, hop.Reason = indeterminate, "NAT ルールの変換先を確定できません。"
+					hop.Status, hop.Reason = indeterminate, fmt.Sprintf("NAT ルール「%s」で宛先 %s（%s）への通信の変換先を確定できません。", rule, p.dstIP, p.dstSpace)
 				}
 				if !returning && (tracked || reversible) {
 					result.sessions = append(result.sessions, session{a.LogicalKey, policy, rule, before, p, tracked})
@@ -395,18 +406,18 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 				if at.network != "" && a.NetworkRef == at.network && e.tables[a.AssociatedRouteTableRef].LogicalKey == "" {
 					next := e.hubAttachment(at.network, p.dstIP)
 					if next != "" && next != a.LogicalKey {
-						appendUnique(&e.result.HighlightEdgeIDs, "network:"+next)
+						e.highlightAttachmentEdge(next)
 						at = position{attachment: next, inbound: true}
 						continue
 					}
 				}
 				if a.NetworkRef != "" && at.network != a.NetworkRef {
-					appendUnique(&e.result.HighlightEdgeIDs, "network:"+at.attachment)
+					e.highlightAttachmentEdge(at.attachment)
 					at = position{network: a.NetworkRef}
 					continue
 				}
 			} else if a.AssociatedRouteTableRef == "" && a.NetworkRef != "" {
-				appendUnique(&e.result.HighlightEdgeIDs, "network:"+at.attachment)
+				e.highlightAttachmentEdge(at.attachment)
 				at = position{network: a.NetworkRef}
 				continue
 			}
@@ -419,7 +430,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 					hop.Status, hop.Reason = unreachable, "復路が往路と同じステートフル境界を通過しません。"
 					break
 				}
-				appendUnique(&e.result.HighlightEdgeIDs, "network:"+next)
+				e.highlightAttachmentEdge(next)
 				at = position{network: at.network, attachment: next, inbound: true}
 				continue
 			}
@@ -431,7 +442,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 			next := remaining[len(remaining)-1]
 			if next.after.reverse() == p && e.attachments[next.attachment].NetworkRef == at.network &&
 				len(e.connections[next.attachment]) == 0 {
-				appendUnique(&e.result.HighlightEdgeIDs, "network:"+next.attachment)
+				e.highlightAttachmentEdge(next.attachment)
 				at = position{network: at.network, attachment: next.attachment, inbound: true}
 				continue
 			}
@@ -445,7 +456,12 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 		routedAlias = netip.Addr{}
 		hop.AppliedRouteTableKey = table.LogicalKey
 		if !ok {
-			hop.Status, hop.Reason = unreachable, "宛先への有効な経路がありません。"
+			hop.Status = unreachable
+			if table.LogicalKey == "" {
+				hop.Reason = fmt.Sprintf("宛先 %s（%s）への経路を検索する経路表がありません。", p.dstIP, p.dstSpace)
+			} else {
+				hop.Reason = fmt.Sprintf("経路表「%s」に宛先 %s（%s）と一致する有効な経路がありません。", table.Name, p.dstIP, p.dstSpace)
+			}
 			break
 		}
 		hop.AppliedRouteDestination = route.Destination
@@ -454,7 +470,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 		if next == "" {
 			switch route.NextHopKind {
 			case "blackhole":
-				hop.Status, hop.Reason = unreachable, "選択された経路はブラックホールです。"
+				hop.Status, hop.Reason = unreachable, fmt.Sprintf("経路表「%s」で宛先 %s（%s）に一致した経路 %s はブラックホールです。", table.Name, p.dstIP, p.dstSpace, route.Destination)
 			case "local":
 				hop.Status, hop.Reason = unreachable, "宛先は現在のアドレス空間のローカルネットワークにありません。"
 			default:
@@ -463,8 +479,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 			break
 		}
 		if at.network != "" {
-			appendUnique(&e.result.HighlightEdgeIDs, "network:"+next)
-
+			e.highlightAttachmentEdge(next)
 		}
 		if at.attachment == "" && e.attachments[next].NetworkRef == at.network &&
 			e.attachments[next].AssociatedRouteTableRef != "" && len(e.connections[next]) == 0 {
@@ -481,7 +496,7 @@ func (e *engine) walk(p packet, start string, prior []session, returning bool) w
 	if result.status != unreachable {
 		for hop := result.root; hop != nil; {
 			if hop.Status == indeterminate {
-				result.status, result.reason = indeterminate, "経路上に判定に必要な情報が不足している境界があります。"
+				result.status, result.reason = indeterminate, hop.Reason
 				break
 			}
 			if len(hop.Children) == 0 {

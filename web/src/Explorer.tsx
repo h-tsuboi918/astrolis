@@ -143,13 +143,23 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
 
   const traceMode = kind === 'trace'
   const rows = useMemo(() => traceRows(trace?.forwardHops.root ?? null), [trace])
+  const attachmentNodes = useMemo(() => {
+    const ids = new Set(projection?.nodes.map(node => node.id))
+    return new Map((snapshot?.document.spec.attachments ?? []).flatMap(attachment => {
+      const id = 'att:' + attachment.logicalKey
+      const target = 'fn:' + attachment.networkFunctionRef
+      return attachment.networkFunctionRef && !ids.has(id) && ids.has(target) ? [[id, target] as const] : []
+    }))
+  }, [projection, snapshot])
   const hops = useMemo(() => {
     const entries = new Map<string, Hop[]>()
-    for (const { hop } of rows) {
-      entries.set(hop.nodeId, [...(entries.get(hop.nodeId) ?? []), hop])
+    const returnFailures = traceRows(trace?.returnPath.root ?? null).filter(({ hop }) => hop.status !== 'reachable')
+    for (const { hop } of [...rows, ...returnFailures]) {
+      const id = attachmentNodes.get(hop.nodeId) ?? hop.nodeId
+      entries.set(id, [...(entries.get(id) ?? []), hop])
     }
     return entries
-  }, [rows])
+  }, [rows, trace, attachmentNodes])
 
   const projectedNodes = useMemo(() => (projection?.nodes ?? []).map(node => {
     if (kind !== 'logical' || node.type !== 'attachment' || node.parentId || !snapshot) return node
@@ -166,7 +176,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
     if (!traceMode) return visibleGraph(projectedNodes, projection?.edges ?? [], layout.collapsedNodes)
     const names = snapshot ? spaceNames(snapshot) : {}
     const nodes: GraphNode[] = rows.map(({ id, hop }) => {
-      const original = projection?.nodes.find(item => item.id === hop.nodeId)
+      const original = projection?.nodes.find(item => item.id === (attachmentNodes.get(hop.nodeId) ?? hop.nodeId))
       return {
         id, type: 'traceHop', hop, data: {
           label: hop.nodeLabel || hop.nodeId || '送信元', logicalKey: original?.data.logicalKey || hop.nodeId,
@@ -182,7 +192,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
       id: 'hop:' + id, source: parent, target: id, label: traceEdgeLabel(rowHops.get(parent)!, hop), data: { edgeKind: 'trace' },
     }] : [])
     return { nodes, edges }
-  }, [traceMode, projectedNodes, projection, layout.collapsedNodes, rows, snapshot])
+  }, [traceMode, projectedNodes, projection, layout.collapsedNodes, rows, snapshot, attachmentNodes])
 
   useEffect(() => {
     let active = true
@@ -210,8 +220,10 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
   }, [trace, traceMode, kind, lookup, parents, layout.collapsedNodes])
 
   const traceEdges = useMemo(() => kind === 'logical' && trace ? new Set(trace.highlightEdgeIds) : undefined, [kind, trace])
-  const uncertain = useMemo(() => new Set(trace?.indeterminateAtNodeIds ?? []), [trace])
-  const visibleNode = projection?.nodes.find(node => node.id === (traceMode ? rows.find(row => row.id === selected.node)?.hop.nodeId : selected.node))
+  const uncertain = useMemo(() => new Set(trace?.indeterminateAtNodeIds?.map(id => attachmentNodes.get(id) ?? id)), [trace, attachmentNodes])
+  const blockedID = trace?.blockedAtNodeId
+  const selectedNodeID = traceMode ? rows.find(row => row.id === selected.node)?.hop.nodeId : selected.node
+  const visibleNode = projection?.nodes.find(node => node.id === (selectedNodeID && (attachmentNodes.get(selectedNodeID) ?? selectedNodeID)))
   const visibleEdge = projection?.edges.find(edge => edge.id === selected.edge)
   const editGroup = visibleNode ? nodeResourceGroups[visibleNode.id.split(':')[0]] :
     visibleEdge?.data.connectionKey ? 'connections' : visibleEdge?.data.natSummary ? 'natPolicies' : undefined
@@ -333,7 +345,7 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
             <ReactFlowProvider><Canvas
               nodes={graph.nodes} edges={graph.edges} geometry={geometry} layout={layout} trace={traceMode}
               selected={selected.node} highlights={highlights} traceEdges={traceEdges} hops={hops}
-              blocked={traceMode ? rows.find(row => row.hop.nodeId === trace?.blockedAtNodeId)?.id : trace?.blockedAtNodeId}
+              blocked={traceMode ? rows.find(row => row.hop.status === 'unreachable')?.id : blockedID && (attachmentNodes.get(blockedID) ?? blockedID)}
               uncertain={traceMode ? undefined : uncertain} focus={focus}
               selectNode={id => { setSelected({ node: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
               selectEdge={id => { setSelected({ edge: id }); setAttachmentKey(''); setInspector(traceMode ? 'trace' : 'detail') }}
@@ -375,13 +387,14 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
           ? <TraceDetails snapshot={snapshot} result={trace} focus={(rowId, nodeId) => {
             if (kind !== 'trace' && kind !== 'logical') {
               setKind('logical')
-              setFocus({ id: nodeId })
-            } else focusNode(traceMode ? rowId : nodeId)
+              const key = snapshot.document.spec.attachments?.find(item => 'att:' + item.logicalKey === nodeId)?.networkFunctionRef
+              setFocus({ id: key ? 'fn:' + key : nodeId })
+            } else focusNode(traceMode ? rowId : attachmentNodes.get(nodeId) ?? nodeId)
           }} />
           : snapshot && <NodeDetails snapshot={snapshot} node={visibleNode} edge={visibleEdge}
             attachmentKey={attachmentKey} selectAttachment={key => {
               setAttachmentKey(key)
-              if (key) focusNode('att:' + key)
+              if (key) focusNode(attachmentNodes.get('att:' + key) ?? 'att:' + key)
             }}
             edit={editGroup && resourceId && editable ? () => setEdit({ group: editGroup, id: resourceId, spec: editable }) : undefined} />}
       </aside>}

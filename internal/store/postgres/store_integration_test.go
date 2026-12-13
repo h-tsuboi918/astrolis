@@ -101,7 +101,8 @@ func TestSnapshotIntegration(t *testing.T) {
 
 	var view topology.View
 	decodeResponse(t, call("GET", base+"/views/logical", "", nil, http.StatusOK), &view)
-	if !slices.ContainsFunc(view.Nodes, func(n topology.Node) bool { return n.ID == "att:att-dev" && n.Data.Isolated }) ||
+	if !slices.ContainsFunc(view.Nodes, func(n topology.Node) bool { return n.ID == "fn:tgw" && n.Data.Isolated }) ||
+		!slices.ContainsFunc(view.Edges, func(e topology.Edge) bool { return e.ID == "attach:att-dev" && e.Data.EdgeKind == "isolated" }) ||
 		!slices.ContainsFunc(view.Edges, func(e topology.Edge) bool { return e.ID == "conn:tokyo-vpn" && e.Data.BGPAdvertisement != "" }) {
 		t.Fatal("論理ビューに隔離と BGP 経路広告が反映されていません")
 	}
