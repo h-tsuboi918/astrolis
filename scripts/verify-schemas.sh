@@ -128,6 +128,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 migration = Path("migrations/00001_initial_schema.sql").read_text()
 up, down = re.fullmatch(r"-- \+goose Up\n(.*?)^-- \+goose Down\n(.*)", migration, re.S | re.M).groups()
 # 設計書の SQL 本文をそのまま使い、引数と結果列の型だけを与える。
@@ -280,7 +281,18 @@ if not host_psql and os.environ.get("PSQL_CONTAINER"):
     env = None
 else:
     command = ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
-    env = {**os.environ, "PGDATABASE": os.environ["DATABASE_URL"]}
+    url = urlsplit(os.environ["DATABASE_URL"])
+    query = parse_qs(url.query)
+    env = {
+        **os.environ,
+        "PGHOST": unquote(url.hostname or ""),
+        "PGPORT": str(url.port or 5432),
+        "PGUSER": unquote(url.username or ""),
+        "PGPASSWORD": unquote(url.password or ""),
+        "PGDATABASE": unquote(url.path.lstrip("/")),
+    }
+    if "sslmode" in query:
+        env["PGSSLMODE"] = query["sslmode"][0]
 subprocess.run(command, input=sql, text=True, check=True, env=env)
 PY
 echo 'DB 制約、設計書の SQL、テナント分離、再構築を検証しました。'
