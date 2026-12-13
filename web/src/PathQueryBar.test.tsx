@@ -6,6 +6,30 @@ import type { SnapshotExport } from './contracts'
 afterEach(cleanup)
 
 describe('通信経路の入力', () => {
+  it('選択した空間の登録済みIPと空のサブネットの代表IPを候補に表示する', () => {
+    const snapshot: SnapshotExport = {
+      document: { apiVersion: 'astrolis.io/v1alpha1', kind: 'NetworkSnapshot', metadata: { name: '構成' }, spec: {
+        addressSpaces: [{ logicalKey: 'aws', name: 'AWS' }, { logicalKey: 'other', name: '別空間' }],
+        prefixes: [
+          { logicalKey: 'app-a', addressSpaceRef: 'aws', cidr: '10.0.10.0/24', role: 'subnet', status: 'active' },
+          { logicalKey: 'app-b', addressSpaceRef: 'aws', cidr: '10.0.20.0/24', role: 'subnet', status: 'active' },
+          { logicalKey: 'other', addressSpaceRef: 'other', cidr: '10.1.0.0/24', role: 'subnet', status: 'active' },
+        ],
+        ipAddresses: [{ logicalKey: 'aws-app-server', addressSpaceRef: 'aws', prefixRef: 'app-a', address: '10.0.10.10', status: 'active' }],
+      } }, resourceIds: { addressSpaces: { aws: 'aws-id', other: 'other-id' } },
+    }
+    render(<PathQueryBar snapshot={snapshot} from={{ spaceId: 'aws-id', address: '' }} to={{ spaceId: 'aws-id', address: '' }}
+      setFrom={vi.fn()} setTo={vi.fn()} clear={vi.fn()} settings={defaultTraceSettings} setSettings={vi.fn()} busy={false} submit={vi.fn()} />)
+    for (const label of ['From', 'To']) {
+      const input = screen.getByLabelText(`${label} の IP アドレス`) as HTMLInputElement
+      const options = Array.from(input.list!.options)
+      expect(options.map(option => [option.value, option.textContent])).toEqual([
+        ['10.0.10.10', 'aws-app-server (10.0.10.0/24)'],
+        ['10.0.20.1', 'app-b (10.0.20.0/24)'],
+      ])
+    }
+  })
+
   it('IPv6 とポートを区別する', () => {
     expect(parseEndpoint('2001:db8::25')).toEqual({ ip: '2001:db8::25' })
     expect(parseEndpoint('[2001:db8::25]:443')).toEqual({ ip: '2001:db8::25', port: 443 })

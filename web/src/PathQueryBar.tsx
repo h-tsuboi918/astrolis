@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { SnapshotExport, TraceRequest } from './contracts'
+import { ipInCidr, suggestNextAvailableIp } from './ipam'
 
 export type Endpoint = { spaceId: string; address: string }
 export const emptyEndpoint: Endpoint = { spaceId: '', address: '' }
@@ -25,6 +26,10 @@ function EndpointField({ label, value, change, snapshot }: {
   const id = useId()
   const ids = snapshot.resourceIds.addressSpaces ?? {}
   const addresses = (snapshot.document.spec.ipAddresses ?? []).filter(ip => ids[ip.addressSpaceRef] === value.spaceId)
+  const prefixes = (snapshot.document.spec.prefixes ?? []).filter(prefix => ids[prefix.addressSpaceRef] === value.spaceId)
+  const belongs = (ip: typeof addresses[number], prefix: typeof prefixes[number]) =>
+    ip.prefixRef === prefix.logicalKey || ipInCidr(ip.address, prefix.cidr)
+  const subnets = prefixes.filter(prefix => prefix.role === 'subnet' && !addresses.some(ip => belongs(ip, prefix)))
   return <fieldset className="endpoint">
     <legend>{label}</legend>
     <select required aria-label={label + ' のアドレス空間'} value={value.spaceId}
@@ -35,7 +40,16 @@ function EndpointField({ label, value, change, snapshot }: {
     </select>
     <input required className="mono" aria-label={label + ' の IP アドレス'} placeholder="IP または IP:ポート"
       value={value.address} list={id} onChange={event => change({ ...value, address: event.target.value })} />
-    <datalist id={id}>{addresses.map(ip => <option key={ip.logicalKey} value={ip.address}>{ip.dnsName || ip.logicalKey}</option>)}</datalist>
+    <datalist id={id}>
+      {addresses.map(ip => {
+        const prefix = prefixes.find(item => item.logicalKey === ip.prefixRef) ?? prefixes.find(item => item.role === 'subnet' && belongs(ip, item))
+        return <option key={ip.logicalKey} value={ip.address}>{ip.dnsName || ip.logicalKey}{prefix ? ` (${prefix.cidr})` : ''}</option>
+      })}
+      {subnets.map(prefix => {
+        const address = suggestNextAvailableIp(prefix.cidr, [])
+        return address && <option key={prefix.logicalKey} value={address}>{prefix.logicalKey} ({prefix.cidr})</option>
+      })}
+    </datalist>
   </fieldset>
 }
 

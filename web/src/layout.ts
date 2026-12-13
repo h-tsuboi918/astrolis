@@ -15,10 +15,10 @@ export function chooseEdgeHandles(source: Geometry & { icon?: boolean }, target:
 }
 
 const inset = 24
-const header = 72
+const header = 116
 
 export function hasEndpointActions(node: LayoutNode) {
-  return node.id.startsWith('net:') || node.type === 'attachment'
+  return node.id.startsWith('net:') || node.type === 'attachment' || node.type === 'prefixBlock'
 }
 
 export function parentFirst<T extends LayoutNode>(nodes: T[]): T[] {
@@ -67,6 +67,25 @@ export function fitParentBounds(nodes: LayoutNode[], geometry: Map<string, Geome
     child.y = Math.max(header, child.y)
     parent.width = Math.max(parent.width, child.x + child.width + inset)
     parent.height = Math.max(parent.height, child.y + child.height + inset)
+  }
+  const containers = new Set(nodes.map(node => node.parentId))
+  const roots: { rect: Geometry; container: boolean }[] = []
+  for (const node of nodes) {
+    const rect = fitted.get(node.id)
+    if (node.parentId || !rect) continue
+    const container = containers.has(node.id)
+    let x: number
+    do {
+      x = rect.x
+      for (const root of roots) {
+        const other = root.rect
+        if ((container || root.container) && rect.y < other.y + other.height && rect.y + rect.height > other.y &&
+          rect.x < other.x + other.width && rect.x + rect.width > other.x) {
+          rect.x = other.x + other.width + inset
+        }
+      }
+    } while (rect.x !== x)
+    roots.push({ rect, container })
   }
   return fitted
 }

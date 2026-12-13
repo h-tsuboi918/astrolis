@@ -33,6 +33,16 @@ const nodeNames: Record<string, string> = {
   cloudAccount: 'アカウント', networkGroup: 'ネットワーク', networkFunction: 'ネットワーク機能',
   attachment: '接続境界', prefixBlock: 'プレフィックス', routeTableNode: 'ルートテーブル', traceHop: 'ホップ',
 }
+const resourceHeadings: Record<string, string> = {
+  addressSpace: 'アドレス空間',
+  address_space: 'アドレス空間',
+  routing_domain: 'ルーティングドメイン',
+  vpc: 'ネットワーク',
+  vnet: 'ネットワーク',
+  lan_segment: 'ネットワーク',
+  subnet: 'サブネット',
+}
+
 function NodeIcon({ type, kind }: { type: string; kind: string }) {
   let shape
   if (type === 'routeTableNode') shape = <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 8h1m3 0h5M8 12h1m3 0h5M8 16h1m3 0h5" /></>
@@ -46,7 +56,7 @@ function NodeIcon({ type, kind }: { type: string; kind: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{shape}</svg>
 }
 
-export function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
+export function NetworkNode({ data, selected, isConnectable }: NodeProps<CanvasNode>) {
   const { node, focused, blocked, uncertain, hops, folded, canFold, container, dimmed, select, toggle, endpoint } = data
   const { data: d, type } = node
   const icon = type === 'networkFunction' || type === 'attachment' || type === 'routeTableNode'
@@ -55,10 +65,10 @@ export function NetworkNode({ data, selected }: NodeProps<CanvasNode>) {
   return <div className={`graph-node ${container && !icon ? 'is-container' : ''} ${icon ? 'is-icon' : ''} ${dimmed ? container ? 'container-dimmed' : 'dimmed' : ''} ${selected ? 'selected' : ''} ${focused ? 'highlighted' : ''} ${blocked ? 'blocked' : ''} ${translations.length > 0 ? 'has-translation' : ''}`}
     data-space={d.addressSpaceKey} data-kind={type}>
     {[Position.Top, Position.Right, Position.Bottom, Position.Left].map(position =>
-      <Handle key={position} id={position} type="source" position={position} />)}
+      <Handle key={position} id={position} type="source" position={position} isConnectable={isConnectable} />)}
     {icon && <div className="icon-medal"><NodeIcon type={type} kind={d.resourceKind} /></div>}
     {(!icon || canFold) && <div className="node-heading">
-      <span>{d.provider || nodeNames[type]}</span>
+      <span>{d.provider || resourceHeadings[d.resourceKind] || nodeNames[type]}</span>
       {canFold && <button type="button" className="nodrag" aria-expanded={!folded} onClick={event => {
         event.stopPropagation(); toggle()
       }}>{folded ? '展開' : '折りたたむ'}</button>}
@@ -94,7 +104,7 @@ function Wire({ label, markerEnd, style, ...edge }: EdgeProps<CanvasEdge>) {
     <BaseEdge id={edge.id} path={path} markerEnd={markerEnd} style={style} />
     {label && <EdgeLabelRenderer>
       <span className={`wire-label ${edge.data?.kind ?? ''}`}
-        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, opacity: style?.opacity }}>
+        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, opacity: style?.opacity, zIndex: 1000 }}>
         {label}
       </span>
     </EdgeLabelRenderer>}
@@ -159,6 +169,7 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
         position: placed,
         style: { width: placed.width, height: placed.height },
         selected: selected === node.id,
+        zIndex: container ? 0 : 2,
         draggable: !trace,
         data: {
           node, focused, blocked: blocked === node.id, uncertain: !!uncertain?.has(node.id),
@@ -215,10 +226,8 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
     const active = trace || !!traceEdges?.has(edge.id)
     const filtered = !!traceEdges || highlights.size > 0
     const highlighted = active || (!traceEdges && highlights.has(edge.source) && highlights.has(edge.target))
-    const attachment = nodes.find(node => node.id === edge.source && node.data.isolated) ??
-      nodes.find(node => node.id === edge.target && node.data.isolated)
     const label = [
-      isolated ? `⊘ 経路分離${attachment?.data.associatedRouteTableKey ? ' (' + attachment.data.associatedRouteTableKey + ')' : ''}` : '',
+      isolated && !edge.label.startsWith('⊘ 経路分離') ? '⊘ 経路分離' : '',
       bgpAdvertisement ? 'BGP広告: ' + bgpAdvertisement.replace(' → ', ' ↦ ') : edge.label,
       !bgpAdvertisement && natSummary ? natSummary : '',
     ].filter(Boolean).join(' · ')
@@ -236,13 +245,13 @@ export function Canvas({ nodes, edges, geometry, layout, selected, highlights, t
           : edge.id.startsWith('propagation:') ? '2 4' : undefined },
       data: { kind: edgeKind },
     }
-  }) }, [edges, highlights, nodes, trace, traceEdges, rendered, positions, indexed])
+  }) }, [edges, highlights, trace, traceEdges, rendered, positions, indexed])
 
   return <ReactFlow<CanvasNode, CanvasEdge> nodes={rendered} edges={renderedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
     onNodesChange={changeNodes} onNodeClick={(_, node) => selectNode(node.id)}
     onEdgeClick={(_, edge) => selectEdge(edge.id)}
     onNodeDragStop={(_, node) => save(node.id, constrain(node.id, node.position), flow.getViewport())}
-    onConnect={connect} connectionMode={ConnectionMode.Loose} nodesConnectable={!!connect} edgesReconnectable={false}
+    onConnect={connect} elevateNodesOnSelect={false} connectionMode={ConnectionMode.Loose} nodesConnectable={!!connect} edgesReconnectable={false}
     deleteKeyCode={null} colorMode="system" minZoom={0.08} maxZoom={2} proOptions={{ hideAttribution: true }}
     ariaLabelConfig={{
       'node.a11yDescription.default': 'Enter またはスペースで選択します。',

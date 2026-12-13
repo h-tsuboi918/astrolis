@@ -156,7 +156,7 @@ func (p *projector) address(d *NodeData, key string, prefixes []model.Prefix) {
 		cidr, _ := netip.ParsePrefix(prefix.CIDR)
 		for _, host := range p.doc.Spec.IPAddresses {
 			ip, _ := netip.ParseAddr(host.Address)
-			if d.SampleIP == "" && host.AddressSpaceRef == key && cidr.Contains(ip) {
+			if d.SampleIP == "" && (host.PrefixRef == prefix.LogicalKey || host.AddressSpaceRef == key && cidr.Contains(ip)) {
 				d.SampleIP = host.Address
 			}
 		}
@@ -165,7 +165,7 @@ func (p *projector) address(d *NodeData, key string, prefixes []model.Prefix) {
 		cidr, _ := netip.ParsePrefix(prefixes[0].CIDR)
 		if cidr.IsValid() {
 			host := cidr.Masked().Addr()
-			if cidr.Contains(host.Next()) {
+			if cidr.Bits() < cidr.Addr().BitLen()-1 {
 				host = host.Next()
 			}
 			d.SampleIP = host.String()
@@ -267,6 +267,38 @@ func (p *projector) networkNodes(logical bool) {
 	}
 }
 
+func logicalAttachmentNode(a model.Attachment) string {
+	if a.NetworkFunctionRef != "" {
+		return "fn:" + a.NetworkFunctionRef
+	}
+	return "att:" + a.LogicalKey
+}
+
+func (d *NodeData) mergeBoundary(a NodeData) {
+	for _, mode := range a.NatModes {
+		if !slices.Contains(d.NatModes, mode) {
+			d.NatModes = append(d.NatModes, mode)
+		}
+	}
+	d.RouteAdvertisements = append(d.RouteAdvertisements, a.RouteAdvertisements...)
+	for _, key := range a.PropagatedRouteTableKeys {
+		if !slices.Contains(d.PropagatedRouteTableKeys, key) {
+			d.PropagatedRouteTableKeys = append(d.PropagatedRouteTableKeys, key)
+		}
+	}
+	// 単一キーの項目には最初の参照を残し、経路分離とルール未収集を優先する。
+	if d.NatPolicyKey == "" {
+		d.NatPolicyKey = a.NatPolicyKey
+	}
+	if d.AssociatedRouteTableKey == "" || (a.Isolated && !d.Isolated) {
+		d.AssociatedRouteTableKey = a.AssociatedRouteTableKey
+	}
+	if d.SecurityPolicyKey == "" || (a.SecurityCompleteness == "incomplete" && d.SecurityCompleteness != "incomplete") {
+		d.SecurityPolicyKey, d.SecurityCompleteness = a.SecurityPolicyKey, a.SecurityCompleteness
+	}
+	d.Isolated = d.Isolated || a.Isolated
+}
+
 func (p *projector) logical(overview bool) {
 	doc := p.doc
 	for _, a := range doc.Spec.CloudAccounts {
@@ -280,11 +312,26 @@ func (p *projector) logical(overview bool) {
 	for _, f := range doc.Spec.NetworkFunctions {
 		d := p.data("networkFunctions", f.LogicalKey, f.Name, f.Kind)
 		d.Provider, d.RoutingDomainKey = f.Provider, f.RoutingDomainRef
+		if !overview {
+			natPolicies := map[string]bool{}
+			for _, a := range doc.Spec.Attachments {
+				if a.NetworkFunctionRef == f.LogicalKey {
+					d.mergeBoundary(p.attachment[a.LogicalKey])
+					natPolicies[a.InboundNatPolicyRef] = true
+					natPolicies[a.OutboundNatPolicyRef] = true
+				}
+			}
+			for _, policy := range doc.Spec.NatPolicies {
+				if natPolicies[policy.LogicalKey] {
+					d.NatRuleSummaries = append(d.NatRuleSummaries, policy.Rules...)
+				}
+			}
+		}
 		p.node("fn:"+f.LogicalKey, "networkFunction", "acct:"+f.CloudAccountRef, d)
 	}
 	endpoint := map[string]string{}
 	for _, a := range doc.Spec.Attachments {
-		id := "att:" + a.LogicalKey
+		id := logicalAttachmentNode(a)
 		d := p.attachment[a.LogicalKey]
 		if overview {
 			id = "fn:" + a.NetworkFunctionRef
@@ -297,11 +344,17 @@ func (p *projector) logical(overview bool) {
 				}
 			}
 		} else {
-			p.node(id, "attachment", "", d)
+			edgePrefix, label := "attach:", ""
+			if a.NetworkFunctionRef == "" {
+				p.node(id, "attachment", "", d)
+				edgePrefix = "network:"
+			}
+			if d.Isolated {
+				label = "⊘ 経路分離 (" + d.AssociatedRouteTableKey + ")"
+			}
 			e := attachmentEdge(d)
 			e.Status = a.Status
-			p.edge("network:"+a.LogicalKey, "net:"+a.NetworkRef, id, "", e)
-			p.edge("function:"+a.LogicalKey, id, "fn:"+a.NetworkFunctionRef, "", e)
+			p.edge(edgePrefix+a.LogicalKey, "net:"+a.NetworkRef, id, label, e)
 		}
 		endpoint[a.LogicalKey] = id
 	}
@@ -403,7 +456,7 @@ func (p *projector) routing() {
 	doc := p.doc
 	p.networkNodes(false)
 	for _, r := range doc.Spec.RoutingDomains {
-		p.node("domain:"+r.LogicalKey, "networkGroup", "", p.data("routingDomains", r.LogicalKey, r.Name, r.Kind))
+		p.node("domain:"+r.LogicalKey, "networkGroup", "", p.data("routingDomains", r.LogicalKey, r.Name, "routing_domain"))
 	}
 	for _, t := range doc.Spec.RouteTables {
 		d := p.data("routeTables", t.LogicalKey, t.Name, t.Kind)

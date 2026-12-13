@@ -32,10 +32,12 @@ func (e *engine) evaluateSecurity(h *Hop, a model.Attachment, p packet, inbound,
 	h.AppliedSecPolicyKey = policy.LogicalKey
 	h.SecurityCompleteness = policy.Completeness
 	if policy.Completeness != "complete" {
-		h.Status, h.Reason = indeterminate, "セキュリティポリシーの情報が不足しています。"
+		h.Status, h.Reason = indeterminate, fmt.Sprintf("セキュリティポリシー「%s」のルール収集が完了していません。", policy.Name)
 	}
 	if established {
-		h.Reason = "往路で確認したステートフル許可を適用しました。"
+		if h.Status != indeterminate {
+			h.Reason = "往路で確認したステートフル許可を適用しました。"
+		}
 		return true, false
 	}
 
@@ -54,18 +56,19 @@ func (e *engine) evaluateSecurity(h *Hop, a model.Attachment, p packet, inbound,
 		h.AppliedSecRuleID = e.doc.ResourceID("securityRules", policy.LogicalKey+"/"+rule.LogicalKey)
 		switch rule.Action {
 		case "deny":
-			h.Status, h.Reason = unreachable, fmt.Sprintf("セキュリティルール %s が通信を拒否しました。", rule.LogicalKey)
+			h.Status, h.Reason = unreachable, fmt.Sprintf("セキュリティポリシー「%s」のルール「%s」が宛先 %s（%s）への通信を拒否しました。", policy.Name, rule.LogicalKey, p.dstIP, p.dstSpace)
 			return false, false
 		case "allow":
 			return true, rule.Stateful
 		}
 	}
 	if policy.Completeness == "complete" && len(policy.Rules) != 0 && defaultAction == "deny" {
-		h.Status, h.Reason = unreachable, "許可ルールに一致せず、既定のセキュリティポリシーで拒否されました。"
+		h.Status, h.Reason = unreachable, fmt.Sprintf("宛先 %s（%s）への通信（%s、宛先ポート %d）はセキュリティポリシー「%s」の許可ルールに一致せず、%sの既定ルールで拒否されました。",
+			p.dstIP, p.dstSpace, p.protocol, p.dstPort, policy.Name, map[bool]string{true: "受信", false: "送信"}[inbound])
 		return false, false
 	}
 	if defaultAction == "unknown" {
-		h.Status, h.Reason = indeterminate, "既定のセキュリティポリシーを確認できません。"
+		h.Status, h.Reason = indeterminate, fmt.Sprintf("セキュリティポリシー「%s」の既定の動作を確認できません。", policy.Name)
 	}
 	return true, false
 }
