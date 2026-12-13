@@ -47,47 +47,7 @@ func New(store Store, config Config) (http.Handler, error) {
 		return nil, err
 	}
 	s := &server{store: store, config: config}
-	api := http.NewServeMux()
-	api.HandleFunc("GET /api/v1/auth/me", func(w http.ResponseWriter, r *http.Request) {
-		who := identity(r)
-		writeJSON(w, http.StatusOK, map[string]string{
-			"id": who.ID, "displayName": who.DisplayName, "csrfToken": who.CSRFToken, "authMode": s.config.AuthMode,
-		})
-	})
-	api.HandleFunc("POST /api/v1/auth/logout", s.logout)
-	api.HandleFunc("GET /api/v1/workspaces", s.listWorkspaces)
-	api.HandleFunc("POST /api/v1/workspaces", s.createWorkspace)
-	workspace := "/api/v1/workspaces/{workspaceId}"
-	snapshot := workspace + "/snapshots/{snapshotId}"
-	ws := func(method, path string, fn http.HandlerFunc) {
-		api.Handle(method+" "+workspace+path, s.authorizeWorkspace(fn))
-	}
-	snap := func(method, path string, fn http.HandlerFunc) {
-		api.Handle(method+" "+snapshot+path, s.authorizeWorkspace(validateSnapshotID(fn)))
-	}
-	ws("GET", "", s.getWorkspace)
-	ws("GET", "/snapshots", s.listSnapshots)
-	ws("POST", "/snapshots", s.createSnapshot)
-	snap("GET", "", s.getSnapshot)
-	snap("GET", "/diff", s.diff)
-	for _, group := range []struct{ path, key string }{
-		{"address-spaces", "addressSpaces"}, {"prefixes", "prefixes"}, {"ip-addresses", "ipAddresses"}, {"networks", "networks"},
-		{"network-functions", "networkFunctions"}, {"attachments", "attachments"}, {"connections", "connections"},
-		{"route-tables", "routeTables"}, {"nat-policies", "natPolicies"},
-	} {
-		snap("GET", "/"+group.path, s.listResources(group.key))
-		snap("POST", "/"+group.path, s.editResource(group.key))
-		snap("PATCH", "/"+group.path+"/{resourceId}", s.editResource(group.key))
-		snap("DELETE", "/"+group.path+"/{resourceId}", s.editResource(group.key))
-	}
-	snap("GET", "/views/{viewKind}", s.view)
-	snap("PUT", "/views/{viewKind}/layout", s.saveLayout)
-	snap("GET", "/ipam/overlaps", s.overlaps)
-	snap("GET", "/ipam/lookup", s.lookup)
-	snap("POST", "/simulate/trace", s.trace)
-	snap("POST", "/import", s.importSnapshot)
-	snap("GET", "/export", s.exportSnapshot)
-	api.HandleFunc("/", notFound)
+	api := s.routes(false)
 
 	router := http.NewServeMux()
 	router.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -108,6 +68,80 @@ func New(store Store, config Config) (http.Handler, error) {
 		router.HandleFunc("/", notFound)
 	}
 	return securityHeaders(s.limitIP(router)), nil
+}
+
+// DemoHandler exposes REST handlers for in-process demo requests.
+func DemoHandler(store Store) http.Handler {
+	s := &server{store: store, config: Config{AuthMode: "none"}}
+	return s.routes(true)
+}
+
+func (s *server) routes(demo bool) http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/v1/auth/me", func(w http.ResponseWriter, r *http.Request) {
+		if demo {
+			writeJSON(w, http.StatusOK, map[string]string{
+				"id": "demo", "displayName": "デモユーザー", "csrfToken": "", "authMode": "none", "role": "admin",
+			})
+			return
+		}
+		who := identity(r)
+		writeJSON(w, http.StatusOK, map[string]string{
+			"id": who.ID, "displayName": who.DisplayName, "csrfToken": who.CSRFToken, "authMode": s.config.AuthMode,
+		})
+	})
+	api.HandleFunc("POST /api/v1/auth/logout", s.logout)
+	api.HandleFunc("GET /api/v1/workspaces", s.listWorkspaces)
+	if !demo {
+		api.HandleFunc("POST /api/v1/workspaces", s.createWorkspace)
+	}
+	workspace := "/api/v1/workspaces/{workspaceId}"
+	snapshot := workspace + "/snapshots/{snapshotId}"
+	ws := func(method, path string, fn http.HandlerFunc) {
+		api.Handle(method+" "+workspace+path, s.authorizeWorkspace(fn))
+	}
+	snap := func(method, path string, fn http.HandlerFunc) {
+		api.Handle(method+" "+snapshot+path, s.authorizeWorkspace(validateSnapshotID(fn)))
+	}
+	ws("GET", "", s.getWorkspace)
+	ws("GET", "/snapshots", s.listSnapshots)
+	ws("POST", "/snapshots", s.createSnapshot)
+	snap("GET", "", s.getSnapshot)
+	snap("GET", "/diff", s.diff)
+	for _, group := range []struct{ path, key string }{
+		{"address-spaces", "addressSpaces"}, {"prefixes", "prefixes"}, {"ip-addresses", "ipAddresses"}, {"networks", "networks"},
+		{"network-functions", "networkFunctions"}, {"attachments", "attachments"}, {"connections", "connections"},
+		{"route-tables", "routeTables"}, {"nat-policies", "natPolicies"},
+	} {
+		snap("GET", "/"+group.path, s.listResources(group.key))
+		if demo {
+			snap("GET", "/"+group.path+"/{resourceId}", s.getResource(group.key))
+		}
+		snap("POST", "/"+group.path, s.editResource(group.key))
+		snap("PATCH", "/"+group.path+"/{resourceId}", s.editResource(group.key))
+		snap("DELETE", "/"+group.path+"/{resourceId}", s.editResource(group.key))
+	}
+	snap("GET", "/views/{viewKind}", s.view)
+	snap("PUT", "/views/{viewKind}/layout", s.saveLayout)
+	snap("GET", "/ipam/overlaps", s.overlaps)
+	snap("GET", "/ipam/lookup", s.lookup)
+	snap("POST", "/simulate/trace", s.trace)
+	snap("POST", "/import", s.importSnapshot)
+	export := s.exportSnapshot
+	if demo {
+		export = func(w http.ResponseWriter, r *http.Request) {
+			if !strings.Contains(r.Header.Get("Accept"), "yaml") {
+				r.Header.Set("Accept", "application/json")
+			} else {
+				r.Header.Set("Accept", "application/yaml")
+			}
+			s.exportSnapshot(w, r)
+		}
+	}
+	snap("GET", "/export", export)
+	api.HandleFunc("/", notFound)
+
+	return api
 }
 
 func notFound(w http.ResponseWriter, _ *http.Request) {

@@ -61,6 +61,32 @@ func (s *server) listResources(group string) http.HandlerFunc {
 	}
 }
 
+func (s *server) getResource(group string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("resourceId")
+		if !validID(id) {
+			invalid(w, "リソースの識別子に UUID を指定してください。")
+			return
+		}
+		doc := s.document(w, r)
+		if doc == nil {
+			return
+		}
+		parts, err := splitDocument(doc)
+		if err != nil {
+			handleError(w, err)
+			return
+		}
+		for _, row := range parts.Spec[group] {
+			if doc.ResourceID(group, logicalKey(row)) == id {
+				writeJSON(w, http.StatusOK, resource{ID: id, Spec: row})
+				return
+			}
+		}
+		handleError(w, postgres.ErrNotFound)
+	}
+}
+
 func (s *server) editResource(group string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("resourceId")

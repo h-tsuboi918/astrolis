@@ -1,0 +1,38 @@
+name: デモを GitHub Pages に公開
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: VITE_BASE_PATH="/astrolis/" bash scripts/build-demo.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist-demo
+      - uses: actions/deploy-pages@v4
+        id: deployment

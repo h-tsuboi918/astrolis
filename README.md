@@ -1,5 +1,13 @@
 # Astrolis
 
+[Astrolis のライブデモを開く](https://h-tsuboi918.github.io/astrolis/)
+
+サンプル構成で論理トポロジー、IPAM、通信経路を確認できます。編集内容はブラウザのメモリに保存され、ページの再読み込みか「初期状態に戻す」で消えます。
+
+| 論理構成 | IPAM |
+| --- | --- |
+| ![論理トポロジー](docs/screenshots/01-logical-topology.png) | ![IPAM のプレフィックス一覧](docs/screenshots/06-ipam-prefixes.png) |
+
 **Astrolis**（アストロリス）は、オンプレミスとマルチクラウド（AWS・Azure・Google Cloud）に跨るハイブリッドネットワークを対象に、**IPAM（Network Source of Truth）を起点として重複 CIDR・閉域網 NAT・ルーティング・通信到達性を統合的に可視化・解析するオープンソースソフトウェア**である。
 
 ---
@@ -43,6 +51,19 @@
   - [`scripts/verify-schemas.sh`](./scripts/verify-schemas.sh): PostgreSQL DDL・クエリ・JSON Schema・OpenAPI 一括検証スクリプト
 
 ---
+
+## 静的デモをローカルで確認
+
+Go 1.24、Node.js 22、Python 3 を用意します。
+
+```bash
+npm --prefix web ci
+./scripts/build-demo.sh
+python3 -m http.server --bind 127.0.0.1 --directory web/dist-demo 8000
+```
+
+ブラウザで [http://127.0.0.1:8000/](http://127.0.0.1:8000/) を開きます。
+GitHub Pages に公開するには、リポジトリの Settings → Pages で Source に GitHub Actions を選びます。
 
 ## スキーマ検証の実行方法
 

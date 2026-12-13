@@ -37,3 +37,8 @@ __pycache__/
 !web/dist/
 web/dist/*
 !web/dist/index.html
+
+# 静的デモの生成物
+web/dist-demo/
+web/public/astrolis-demo.wasm
+web/public/wasm_exec.js

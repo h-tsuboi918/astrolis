@@ -2,13 +2,16 @@ import { resourceGroups, type Identity, type Layout, type LookupResult, type Pro
   type Resource, type ResourceGroup, type Snapshot, type SnapshotExport, type TopologyView,
   type TraceRequest, type TraceResult, type ViewKind, type Workspace } from './contracts'
 
-export function createApi(csrfToken?: string) {
+export function createApi(
+  csrfToken?: string,
+  transport = (path: string, options: RequestInit) => fetch('/api/v1' + path, options),
+) {
   async function request(path: string, options: RequestInit = {}) {
     const headers = new Headers(options.headers)
     if (options.method && options.method !== 'GET' && csrfToken) {
       headers.set('X-CSRF-Token', csrfToken)
     }
-    const response = await fetch('/api/v1' + path, { ...options, headers, credentials: 'same-origin' })
+    const response = await transport(path, { ...options, headers, credentials: 'same-origin' })
     if (!response.ok) {
       const problem: Partial<Problem> | null = await response.json().catch(() => null)
       throw new Error(problem?.detail || `要求に失敗しました（HTTP ${response.status}）。`)
