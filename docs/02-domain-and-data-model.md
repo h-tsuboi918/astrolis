@@ -1,6 +1,6 @@
 # 02. ドメインモデル・データモデル設計書
 
-本ドキュメントでは、Astrolis のドメインモデルおよび PostgreSQL データベーススキーマ（`migrations/00001_initial_schema.sql`）の設計仕様を定義します。
+この設計書は、Astrolis のドメインモデルと PostgreSQL データベーススキーマ（`migrations/00001_initial_schema.sql`）の仕様を定義する。
 
 ---
 
@@ -8,38 +8,38 @@
 
 ### 1.1 Workspace と Snapshot の二層構造
 
-すべてのネットワーク構成エンティティは特定の **`Snapshot`** に所属し、すべての `Snapshot` は特定の **`Workspace`** に所属します。
+すべてのネットワーク構成エンティティは特定の **`Snapshot`** に所属し、すべての `Snapshot` は特定の **`Workspace`** に所属する。
 
-- **Workspace**: 組織・案件・環境グループを分離するテナント境界であり、RBAC および PostgreSQL Row Level Security (RLS) の適用単位です。
-- **Snapshot**: ある時点・目的におけるネットワーク全体の構成状態です。
-  - `working`: GUI エディタおよび REST API から更新される編集用スナップショット。
-  - `design`: 確定した設計状態を表す不変（immutable）スナップショット。
-  - `discovered`: `astrolis collect` がクラウド API やオンプレミス機器から収集した実環境スナップショット。
-  - `plan`: Terraform Plan や変更定義 YAML から生成した変更検証用スナップショット。
+- **Workspace**: 組織・案件・環境グループを分離するテナント境界であり、RBAC および PostgreSQL Row Level Security (RLS) の適用単位
+- **Snapshot**: ある時点・目的のネットワーク全体の構成状態
+  - `working`: GUI エディタおよび REST API から更新される編集用スナップショット
+  - `design`: 確定した設計状態を表す不変（immutable）スナップショット
+  - `discovered`: `astrolis collect` がクラウド API やオンプレミス機器から収集した実環境スナップショット
+  - `plan`: Terraform Plan や変更定義 YAML から作られた変更検証用スナップショット
 - **`logical_key` による世代間同一性**:
-  - 各エンティティは DB 主キー（`UUID`）とは別に `(snapshot_id, logical_key)` の一意キー（例: `aws-prod`, `vpc-app`, `att-tgw-app`, `nat-onprem-twice`）を持ちます。
-  - 2 つの Snapshot 間で `logical_key` を突合することで、リソースの追加・削除・属性ドリフトを決定的に算出します。
+  - 各エンティティは DB 主キー（`UUID`）とは別に `(snapshot_id, logical_key)` の一意キー（例: `aws-prod`, `vpc-app`, `att-tgw-app`, `nat-onprem-twice`）を持つ
+  - 2 つの Snapshot 間で `logical_key` が突合され、リソースの追加・削除・属性ドリフトが計算される
 - **複合外部キーによるスナップショット境界保証**:
-  - スナップショット内リソース間の参照はすべて `FOREIGN KEY (target_id, snapshot_id) REFERENCES targets(id, snapshot_id)` の複合外部キーで制約し、異なる Snapshot 間の誤参照をデータベース層で防止します。
+  - スナップショット内リソース間の参照はすべて `FOREIGN KEY (target_id, snapshot_id) REFERENCES targets(id, snapshot_id)` の複合外部キーで制約され、異なる Snapshot 間の誤参照がデータベース層で防止される
 
 ### 1.2 Address Space（アドレス空間）と Routing Domain（経路境界）
 
-- **`AddressSpace`**: IP アドレスと CIDR の一意性が保証される独立空間です。
-  - 例：`onprem-prod`（`10.0.0.0/16`）、`aws-prod`（`10.0.0.0/16`）、`transit`（`172.16.0.0/12`）。
-  - Astrolis におけるすべての IP / CIDR は **`(address_space_id, cidr/inet)` の組** で識別されます。
-- **`RoutingDomain`**: 経路選択の論理境界（VRF、VPC ルーティング空間、Transit Gateway ルーティング空間、Virtual WAN Hub 等）です。
-  - 1 つの `AddressSpace` 内に複数の `RoutingDomain` および複数の `RouteTable` を保持できます。
+- **`AddressSpace`**: IP アドレスと CIDR の一意性が保証される独立空間
+  - 例: `onprem-prod`（`10.0.0.0/16`）、`aws-prod`（`10.0.0.0/16`）、`transit`（`172.16.0.0/12`）
+  - Astrolis のすべての IP / CIDR は **`(address_space_id, cidr/inet)` の組** で識別される
+- **`RoutingDomain`**: 経路選択の論理境界（VRF、VPC ルーティング空間、Transit Gateway ルーティング空間、Virtual WAN Hub 等）
+  - 1 つの `AddressSpace` 内に複数の `RoutingDomain` と複数の `RouteTable` を保持できる
 
 ### 1.3 Attachment（接続端点）モデル
 
-`Network`（VPC / VNet / Subnet / VLAN）と `NetworkFunction`（Transit Gateway / Virtual WAN Hub / NCC Hub / VPN Gateway / NAT Gateway / Firewall 等）の接続端点は、第一級エンティティ **`Attachment`** として定義します。
+`Network`（VPC / VNet / Subnet / VLAN）と `NetworkFunction`（Transit Gateway / Virtual WAN Hub / NCC Hub / VPN Gateway / NAT Gateway / Firewall 等）の接続端点は、独立したエンティティ **`Attachment`** として定義する。
 
-- **Association と Propagation の分離**: Attachment が参照するルートテーブル（`associated_route_table_id`）と、Attachment の背後経路を伝播させる先の中間テーブル（`route_propagations`）を分離して保持します。
-- **境界ポリシー適用点**: Attachment 単位でインバウンド／アウトバウンドの `NatPolicy`、`SecurityPolicy`、および経路の `import_policy` / `export_policy` を関連付けます。
+- **Association と Propagation の分離**: Attachment が参照するルートテーブル（`associated_route_table_id`）と、Attachment の背後経路を伝播させる先の中間テーブル（`route_propagations`）を分離して保持する
+- **境界ポリシー適用点**: Attachment 単位でインバウンド・アウトバウンドの `NatPolicy`、`SecurityPolicy`、および経路の `import_policy` / `export_policy` を関連付ける
 
 ### 1.4 NAT 変換関数（`NatRule`）
 
-`NatRule` は、一致条件（送信元空間・CIDR・ポート、宛先空間・CIDR・ポート、プロトコル、Next Hop 条件）に対するアドレス空間および CIDR/IP/Port の変換アクションを優先度順に定義します。送信元変換（SNAT 系カラム）と宛先変換（DNAT 系カラム）を独立して持つことで、片方向変換と双方向変換（Twice NAT）を統一的に表現します。
+`NatRule` は、一致条件（送信元空間・CIDR・ポート、宛先空間・CIDR・ポート、プロトコル、Next Hop 条件）に対するアドレス空間および CIDR/IP/Port の変換ルールを優先度順に定義する。送信元変換（SNAT 系カラム）と宛先変換（DNAT 系カラム）を独立して持つことで、片方向変換と双方向変換（Twice NAT）を同じモデルで表現する。
 
 | `mode` 値 | 変換仕様 | 代表的な対象構成 |
 | :--- | :--- | :--- |
@@ -53,15 +53,15 @@
 
 ### 1.5 IPAM Prefix・経路エントリ・経路広告の分離
 
-- **`prefixes`（IPAM 台帳）**: 各 `AddressSpace` 内で管理・割当される CIDR 階層です。デフォルトルート（`0.0.0.0/0`）や外部学習経路は `prefixes` には格納しません。
-- **`route_entries`（転送エントリ）**: 各 `RouteTable` が保持する宛先 CIDR と Next Hop（Attachment / NetworkFunction / Connection / IP / Local / Internet / Blackhole）の定義です。
-- **`route_advertisements`（経路広告）**: ある空間の実 Prefix（`origin_space_id`, `origin_prefix`）が、Attachment / Connection および `NatRule` を介して隣接空間へどの CIDR（`advertised_space_id`, `advertised_prefix`）として広告されるかを保持します。
+- **`prefixes`（IPAM 台帳）**: 各 `AddressSpace` 内で管理・割当される CIDR 階層。デフォルトルート（`0.0.0.0/0`）や外部学習経路は `prefixes` に格納しない
+- **`route_entries`（転送エントリ）**: 各 `RouteTable` が保持する宛先 CIDR と Next Hop（Attachment / NetworkFunction / Connection / IP / Local / Internet / Blackhole）の定義
+- **`route_advertisements`（経路広告）**: ある空間の実 Prefix（`origin_space_id`, `origin_prefix`）が、Attachment / Connection および `NatRule` を介して隣接空間へどの CIDR（`advertised_space_id`, `advertised_prefix`）として広告されるかの定義
 
 ---
 
 ## 2. マルチクラウド・オンプレミス概念マッピング
 
-各プロバイダのリソースは、正規化カラムとプロバイダ固有属性 `properties JSONB` にマッピングします。
+各プロバイダのリソースは、正規化カラムとプロバイダ固有属性 `properties JSONB` にマッピングされる。
 
 | Astrolis エンティティ | AWS | Azure | Google Cloud | オンプレミス |
 | :--- | :--- | :--- | :--- | :--- |
@@ -130,7 +130,7 @@ erDiagram
 
 ### 4.1 異なる Address Space 間の重複・包含 CIDR 検出
 
-GiST インデックス（`inet_ops`）の `&&` 演算子（包含または一致）を用いて空間横断のアドレス重複を抽出します。
+GiST インデックス（`inet_ops`）の `&&` 演算子（包含または一致）を使い、空間を跨いだアドレス重複が抽出される。
 
 ```sql
 -- 同一スナップショット内で、異なるアドレス空間同士で重複（包含・一致）している Prefix ペアを検出する
@@ -149,9 +149,9 @@ JOIN address_spaces as2 ON as2.id = p2.address_space_id
 WHERE p1.snapshot_id = $1;
 ```
 
-### 4.2 指定 IP アドレスの Static Prefix NAT 変換アドレス算出
+### 4.2 指定 IP アドレスの Static Prefix NAT 変換アドレス計算
 
-`preserve_host_bits = true` の CIDR 変換ルールに対して、PostgreSQL の `inet` オフセット演算により変換後 IP アドレスを算出します。
+`preserve_host_bits = true` の CIDR 変換ルールに対し、PostgreSQL の `inet` オフセット演算で変換後 IP アドレスが計算される。
 
 ```sql
 -- 送信元空間の IP ($2::inet, 例 '10.0.1.25') にマッチする static_prefix / twice_nat ルールから変換後 IP を算出する
@@ -174,7 +174,7 @@ WHERE nr.snapshot_id = $1
 
 ### 4.3 Snapshot 間の構成ドリフト（差分）抽出
 
-`logical_key` を突合キーとした `FULL OUTER JOIN` により、2 つの Snapshot 間の追加・欠落・属性変更を抽出します。
+`logical_key` を突合キーとした `FULL OUTER JOIN` により、2 つの Snapshot 間の追加・欠落・属性変更が抽出される。
 
 ```sql
 -- 基準スナップショット($1)と比較対象スナップショット($2)の Prefix 差分を抽出する
