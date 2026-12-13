@@ -1,0 +1,22 @@
+{
+  "name": "Astrolis フルスタック開発環境",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Astrolis Web UI & API", "onAutoForward": "openBrowserOnce", "visibility": "private" }
+  },
+  "postCreateCommand": "bash scripts/codespaces-setup.sh",
+  "postStartCommand": "bash scripts/dev-start.sh --background",
+  "remoteEnv": {
+    "DATABASE_URL": "postgres://astrolis_app:astrolis_local_dev_pw@127.0.0.1:5432/astrolis?sslmode=disable",
+    "MIGRATION_DATABASE_URL": "postgres://astrolis_migrator:astrolis_migrator_dev_pw@127.0.0.1:5432/astrolis?sslmode=disable",
+    "ASTROLIS_AUTH_MODE": "none",
+    "ASTROLIS_DEV_ALLOW_NOAUTH": "true",
+    "ASTROLIS_LISTEN_ADDR": "127.0.0.1:8080"
+  }
+}

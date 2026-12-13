@@ -43,9 +43,22 @@ paths:
                     format: uuid
                   displayName:
                     type: string
+                  csrfToken:
+                    type: string
+                    description: Cookie 認証時に状態変更リクエストへ設定する CSRF トークン。
+                  authMode:
+                    type: string
+                    enum:
+                    - none
+                    - cookie
+                    - iap
+                    - oidc
+                    - api_token
                 required:
                 - id
                 - displayName
+                - csrfToken
+                - authMode
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1732,29 +1745,9 @@ paths:
                   additionalProperties: false
                   properties:
                     left:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        addressSpaceId:
-                          type: string
-                          format: uuid
-                        cidr:
-                          $ref: ../schemas/topology.schema.json#/$defs/cidr
-                      required:
-                      - addressSpaceId
-                      - cidr
+                      $ref: '#/components/schemas/OverlapPrefix'
                     right:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        addressSpaceId:
-                          type: string
-                          format: uuid
-                        cidr:
-                          $ref: ../schemas/topology.schema.json#/$defs/cidr
-                      required:
-                      - addressSpaceId
-                      - cidr
+                      $ref: '#/components/schemas/OverlapPrefix'
                   required:
                   - left
                   - right
@@ -1789,52 +1782,28 @@ paths:
                 type: object
                 additionalProperties: false
                 properties:
+                  queryIp:
+                    $ref: ../schemas/topology.schema.json#/$defs/ip
                   prefixes:
                     type: array
                     items:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        addressSpaceId:
-                          type: string
-                          format: uuid
-                        cidr:
-                          $ref: ../schemas/topology.schema.json#/$defs/cidr
-                      required:
-                      - addressSpaceId
-                      - cidr
+                      $ref: '#/components/schemas/LookupPrefix'
                   aliases:
                     type: array
                     items:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        originalSpaceId:
-                          type: string
-                          format: uuid
-                        originalIp:
-                          $ref: ../schemas/topology.schema.json#/$defs/ip
-                        translatedSpaceId:
-                          type: string
-                          format: uuid
-                        translatedIp:
-                          $ref: ../schemas/topology.schema.json#/$defs/ip
-                        natRuleId:
-                          type: string
-                          format: uuid
-                      required:
-                      - originalSpaceId
-                      - originalIp
-                      - translatedSpaceId
-                      - translatedIp
-                      - natRuleId
+                      $ref: '#/components/schemas/NatAlias'
                 required:
+                - queryIp
                 - prefixes
                 - aliases
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
       parameters:
@@ -1876,65 +1845,15 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  nodes:
-                    type: array
-                    items:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        id:
-                          type: string
-                        parentId:
-                          type: string
-                        position:
-                          type: object
-                          additionalProperties: false
-                          properties:
-                            x:
-                              type: number
-                            y:
-                              type: number
-                          required:
-                          - x
-                          - y
-                        data:
-                          type: object
-                          additionalProperties: false
-                          properties:
-                            label:
-                              type: string
-                          required:
-                          - label
-                      required:
-                      - id
-                      - position
-                      - data
-                  edges:
-                    type: array
-                    items:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        id:
-                          type: string
-                        source:
-                          type: string
-                        target:
-                          type: string
-                      required:
-                      - id
-                      - source
-                      - target
-                required:
-                - nodes
-                - edges
+                $ref: '#/components/schemas/TopologyView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/views/{viewKind}/layout:
@@ -1967,10 +1886,14 @@ paths:
       responses:
         '204':
           description: 正常に完了しました。
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
       security:
@@ -2045,24 +1968,15 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  status:
-                    type: string
-                    enum:
-                    - reachable
-                    - unreachable
-                    - indeterminate
-                  root:
-                    $ref: '#/components/schemas/Hop'
-                required:
-                - status
-                - root
+                $ref: '#/components/schemas/TraceResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
       security:
@@ -2103,6 +2017,10 @@ paths:
                   - tcp
                   - udp
                   - icmp
+                autoResolveAlias:
+                  type: boolean
+                  default: true
+                  description: 送信元から到達可能な NAT 宛先別名を初期宛先として自動的に選択する。
               required:
               - srcSpaceId
               - srcIp
@@ -2128,10 +2046,16 @@ paths:
       responses:
         '204':
           description: 正常に完了しました。
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '413':
@@ -2167,13 +2091,14 @@ paths:
         format: uuid
     get:
       summary: 構成ファイルを取得する
+      description: JSON 形式では構成ドキュメントとリソースの識別子をまとめて返す。
       responses:
         '200':
           description: 正常に処理しました。
           content:
             application/json:
               schema:
-                $ref: ../schemas/topology.schema.json
+                $ref: '#/components/schemas/SnapshotExport'
             application/yaml:
               schema:
                 $ref: ../schemas/topology.schema.json
@@ -2186,10 +2111,14 @@ paths:
               description: 形式の自動推測を抑止する。
               schema:
                 const: nosniff
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/workspaces/{workspaceId}/jobs/collect:
@@ -2418,6 +2347,8 @@ components:
         srcSpaceId:
           type: string
           format: uuid
+        srcPrefix:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
         srcPort:
           type: integer
           minimum: 1
@@ -2437,8 +2368,6 @@ components:
           - tcp
           - udp
           - icmp
-        srcPrefix:
-          $ref: ../schemas/topology.schema.json#/$defs/cidr
         routingDomainId:
           type: string
           format: uuid
@@ -2449,18 +2378,55 @@ components:
           type: string
           format: uuid
       required:
-      - srcPrefix
       - srcSpaceId
-      - dstIp
+      - srcPrefix
       - dstSpaceId
+      - dstIp
       - protocol
-      - routingDomainId
     Hop:
       type: object
       additionalProperties: false
       properties:
+        hopIndex:
+          type: integer
+          minimum: 0
+        nodeId:
+          type: string
+        nodeLabel:
+          type: string
+        nodeKind:
+          type: string
+        inputState:
+          $ref: '#/components/schemas/PacketState'
         state:
           $ref: '#/components/schemas/PacketState'
+        natTranslated:
+          type: boolean
+        translationSummary:
+          type: string
+        appliedRouteTableKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        appliedRouteDestination:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
+        appliedRouteId:
+          type: string
+          format: uuid
+        appliedNatRuleKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        appliedNatRuleId:
+          type: string
+          format: uuid
+        appliedSecPolicyKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        appliedSecRuleId:
+          type: string
+          format: uuid
+        securityCompleteness:
+          type: string
+          enum:
+          - complete
+          - partial
+          - incomplete
         status:
           type: string
           enum:
@@ -2469,25 +2435,452 @@ components:
           - indeterminate
         reason:
           type: string
-        appliedRouteId:
-          type: string
-          format: uuid
-        appliedNatRuleId:
-          type: string
-          format: uuid
-        appliedSecRuleId:
-          type: string
-          format: uuid
         children:
           type: array
           items:
             $ref: '#/components/schemas/Hop'
       required:
+      - hopIndex
+      - nodeId
+      - nodeLabel
+      - nodeKind
+      - inputState
       - state
+      - natTranslated
       - status
       - reason
       - children
+    TraceResult:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - reachable
+          - unreachable
+          - indeterminate
+        summary:
+          type: string
+        resolvedInitialDst:
+          type: object
+          additionalProperties: false
+          properties:
+            originalSpaceId:
+              type: string
+              format: uuid
+            originalIp:
+              $ref: ../schemas/topology.schema.json#/$defs/ip
+            translatedSpaceId:
+              type: string
+              format: uuid
+            translatedIp:
+              $ref: ../schemas/topology.schema.json#/$defs/ip
+            natRuleKey:
+              $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+            summary:
+              type: string
+          required:
+          - originalSpaceId
+          - originalIp
+          - translatedSpaceId
+          - translatedIp
+          - natRuleKey
+          - summary
+        forwardHops:
+          type: object
+          additionalProperties: false
+          properties:
+            root:
+              anyOf:
+              - $ref: '#/components/schemas/Hop'
+              - type: 'null'
+          required:
+          - root
+        returnPath:
+          type: object
+          additionalProperties: false
+          properties:
+            status:
+              type: string
+              enum:
+              - reachable
+              - unreachable
+              - indeterminate
+            symmetric:
+              type: boolean
+            summary:
+              type: string
+            root:
+              $ref: '#/components/schemas/Hop'
+          required:
+          - status
+          - symmetric
+          - summary
+        highlightNodeIds:
+          type: array
+          items:
+            type: string
+        highlightEdgeIds:
+          type: array
+          items:
+            type: string
+        blockedAtNodeId:
+          type: string
+        indeterminateAtNodeIds:
+          type: array
+          items:
+            type: string
+      required:
+      - status
+      - summary
+      - forwardHops
+      - returnPath
+      - highlightNodeIds
+      - highlightEdgeIds
+      - indeterminateAtNodeIds
+    OverlapPrefix:
+      type: object
+      additionalProperties: false
+      properties:
+        addressSpaceId:
+          type: string
+          format: uuid
+        addressSpaceKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        addressSpaceName:
+          type: string
+        prefixId:
+          type: string
+          format: uuid
+        prefixKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        cidr:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
+      required:
+      - addressSpaceId
+      - addressSpaceKey
+      - addressSpaceName
+      - prefixId
+      - prefixKey
+      - cidr
+    LookupPrefix:
+      type: object
+      additionalProperties: false
+      properties:
+        addressSpaceId:
+          type: string
+          format: uuid
+        addressSpaceKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        addressSpaceName:
+          type: string
+        prefixId:
+          type: string
+          format: uuid
+        prefixKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        cidr:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
+        role:
+          $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/role
+        matchedNodeIds:
+          type: array
+          items:
+            type: string
+      required:
+      - addressSpaceId
+      - addressSpaceKey
+      - addressSpaceName
+      - prefixId
+      - prefixKey
+      - cidr
+      - role
+      - matchedNodeIds
+    NatAlias:
+      type: object
+      additionalProperties: false
+      properties:
+        direction:
+          type: string
+          enum:
+          - forward
+          - reverse
+          - pool_candidate
+        originalSpaceId:
+          type: string
+          format: uuid
+        originalSpaceKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        originalIp:
+          $ref: ../schemas/topology.schema.json#/$defs/ip
+        translatedSpaceId:
+          type: string
+          format: uuid
+        translatedSpaceKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        translatedIp:
+          $ref: ../schemas/topology.schema.json#/$defs/ip
+        translatedRange:
+          type: string
+        natPolicyKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        natRuleId:
+          type: string
+          format: uuid
+        natRuleKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        natMode:
+          $ref: ../schemas/topology.schema.json#/$defs/natRules/properties/mode
+        preserveHostBits:
+          type: boolean
+        attachmentKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        advertisedCidr:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
+        highlightNodeIds:
+          type: array
+          items:
+            type: string
+      required:
+      - direction
+      - natPolicyKey
+      - natRuleId
+      - natRuleKey
+      - natMode
+      - preserveHostBits
+      - highlightNodeIds
+    SnapshotExport:
+      type: object
+      additionalProperties: false
+      properties:
+        document:
+          $ref: ../schemas/topology.schema.json
+        resourceIds:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+              format: uuid
+      required:
+      - document
+      - resourceIds
+    TopologyNodeData:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        logicalKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        resourceId:
+          type: string
+          format: uuid
+        resourceKind:
+          type: string
+        provider:
+          type: string
+        addressSpaceId:
+          type: string
+          format: uuid
+        addressSpaceKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        addressSpaceName:
+          type: string
+        cidrs:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/cidr
+        hasOverlap:
+          type: boolean
+        overlapSpaces:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        routingDomainKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        associatedRouteTableKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        propagatedRouteTableKeys:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        natPolicyKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        natModes:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/natRules/properties/mode
+        natRuleSummaries:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/natRules
+        routeAdvertisements:
+          type: array
+          items:
+            $ref: ../schemas/topology.schema.json#/$defs/routeAdvertisements
+        securityPolicyKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        securityCompleteness:
+          type: string
+          enum:
+          - complete
+          - partial
+          - incomplete
+        isolated:
+          type: boolean
+        sampleIp:
+          $ref: ../schemas/topology.schema.json#/$defs/ip
+      required:
+      - label
+      - logicalKey
+      - resourceId
+      - resourceKind
+      - cidrs
+      - hasOverlap
+      - overlapSpaces
+      - propagatedRouteTableKeys
+      - natModes
+      - natRuleSummaries
+      - routeAdvertisements
+      - isolated
+    TopologyEdgeData:
+      type: object
+      additionalProperties: false
+      properties:
+        edgeKind:
+          type: string
+          enum:
+          - normal
+          - nat
+          - bgp_translated
+          - isolated
+          - indeterminate
+          - hierarchy
+          - overlap
+        connectionKey:
+          $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+        natSummary:
+          type: string
+        bgpAdvertisement:
+          type: string
+        status:
+          type: string
+      required:
+      - edgeKind
+    TopologyView:
+      type: object
+      additionalProperties: false
+      properties:
+        viewKind:
+          type: string
+          enum:
+          - overview
+          - logical
+          - ipam
+          - routing
+          - trace
+        nodes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum:
+                - cloudAccount
+                - networkGroup
+                - networkFunction
+                - attachment
+                - prefixBlock
+                - routeTableNode
+                - traceHop
+              parentId:
+                type: string
+              position:
+                type: object
+                additionalProperties: false
+                properties:
+                  x:
+                    type: number
+                  y:
+                    type: number
+                required:
+                - x
+                - y
+              pinned:
+                type: boolean
+              collapsed:
+                type: boolean
+              data:
+                $ref: '#/components/schemas/TopologyNodeData'
+            required:
+            - id
+            - type
+            - position
+            - pinned
+            - collapsed
+            - data
+        edges:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+              source:
+                type: string
+              target:
+                type: string
+              label:
+                type: string
+              data:
+                $ref: '#/components/schemas/TopologyEdgeData'
+            required:
+            - id
+            - source
+            - target
+            - label
+            - data
+        collapsedNodes:
+          type: array
+          items:
+            type: string
+        summary:
+          type: object
+          additionalProperties: false
+          properties:
+            addressSpaceCount:
+              type: integer
+            overlapPairCount:
+              type: integer
+            natRuleCount:
+              type: integer
+            isolatedAttachmentCount:
+              type: integer
+          required:
+          - addressSpaceCount
+          - overlapPairCount
+          - natRuleCount
+          - isolatedAttachmentCount
+      required:
+      - viewKind
+      - nodes
+      - edges
+      - collapsedNodes
+      - summary
   responses:
+    BadRequest:
+      description: 入力が操作の条件を満たしていません。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: 認証が必要。SQL エラーなどの内部情報は含めない。
       content:

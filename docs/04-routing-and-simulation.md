@@ -1,23 +1,23 @@
 # 04. 経路解析・Packet Trace エンジン設計書
 
-本ドキュメントでは、送信元から宛先までの通信到達性とアドレス変換推移を解析する状態遷移型エンジン（`internal/simulation`）の設計仕様を定義します。
+この設計書は、送信元から宛先までの通信到達性とアドレス変換推移を解析する状態遷移型エンジン（`internal/simulation`）の仕様を定義する。
 
 ---
 
 ## 1. 状態空間探索モデルの概要
 
-Astrolis の経路解析エンジンは、対象 Snapshot のトポロジー・ルートテーブル・NAT ポリシー・セキュリティポリシーを PostgreSQL からインメモリへロードし、**不変のパケット状態（`PacketState`）を入力として次ホップへの遷移候補群（`[]Transition`）を評価する状態空間探索**を実行します。
+Astrolis の経路解析エンジンでは、対象 Snapshot のトポロジー・ルートテーブル・NAT ポリシー・セキュリティポリシーが PostgreSQL からメモリへ読み込まれ、**不変のパケット状態（`PacketState`）を入力として次ホップへの遷移候補群（`[]Transition`）を評価する状態空間探索**が実行される。
 
-本モデルは以下のネットワーク挙動を扱います。
+このモデルは次のネットワーク挙動を扱う。
 
 1. **ホップ単位のアドレス空間・IP・ポート遷移**:
-   - 境界での SNAT / DNAT / Twice NAT により、次ホップ以降の経路選択キーとなる送信元・宛先の `AddressSpace`、IP/CIDR、ポート番号が動的に変化します。
+   - 境界での SNAT / DNAT / Twice NAT により、次ホップ以降の経路選択キーとなる送信元・宛先の `AddressSpace`、IP/CIDR、ポート番号が変化する
 2. **流入 Attachment に応じた経路テーブル選択**:
-   - Transit Gateway 等のマルチテナントハブにおいて、流入元の `Attachment` に関連付けられた `RouteTable`（Association）に基づき次ホップを決定します。
+   - Transit Gateway などのマルチテナントハブで、流入元の `Attachment` に関連付けられた `RouteTable`（Association）をもとに次ホップが決まる
 3. **復路（Return Path）とステートフル整合性**:
-   - 往路の到達だけでなく、復路のルーティングおよびステートフル NAT / Firewall セッションの対称性を検証します。
+   - 往路の到達だけでなく、復路のルーティングとステートフル NAT / Firewall セッションの対称性も検証される
 4. **情報完全性に基づく 3 値判定**:
-   - 経路やポリシーの未収集状態を区別し、`reachable`（到達可能）・`unreachable`（到達不能）・`indeterminate`（情報不足により判定不能）の 3 値で結果を返します。
+   - 経路やポリシーの未収集状態が区別され、`reachable`（到達可能）・`unreachable`（到達不能）・`indeterminate`（情報不足により判定不能）の 3 値で結果が返される
 
 ---
 
@@ -45,7 +45,7 @@ const (
 	StatusIndeterminate ReachabilityStatus = "indeterminate"
 )
 
-// PacketState はあるホップ時点におけるパケットの論理状態を表す値オブジェクト。
+// PacketState はあるホップ時点のパケットの論理状態を表す値オブジェクト。
 type PacketState struct {
 	RoutingDomainID uuid.UUID
 	AttachmentID    *uuid.UUID
@@ -80,14 +80,14 @@ type HopEvaluator interface {
 
 ### 複数遷移（`[]Transition`）の分岐条件
 
-- **ECMP（等コストマルチパス）**: 同一優先度の複数 Next Hop（冗長 VPN トンネル等）へ分岐する全経路を並列に評価します。
-- **Dynamic NAT Pool**: セッション単位で単一 IP が事前確定しない `dynamic_pool` NAT では、Pool メンバー CIDR を候補範囲（`SrcPrefix`）として次ホップへ伝播させます。
+- **ECMP（等コストマルチパス）**: 同一優先度の複数 Next Hop（冗長 VPN トンネル等）へ分岐する全経路が並列に評価される
+- **Dynamic NAT Pool**: セッション単位で単一 IP が事前確定しない `dynamic_pool` NAT では、Pool メンバー CIDR が候補範囲（`SrcPrefix`）として次ホップへ伝播される
 
 ---
 
 ## 3. ホップ評価パイプラインとプロバイダ別アダプター
 
-各ホップの評価は以下の順序で実行し、経路選択フェーズにはプロバイダ別の `RouteSelector` アダプターを適用します。
+各ホップの評価は次の順序で実行され、経路選択フェーズではプロバイダ別の `RouteSelector` アダプターが適用される。
 
 ```mermaid
 sequenceDiagram
@@ -119,12 +119,12 @@ sequenceDiagram
 
 ### 4.1 ステートフルセッション折り返しと復路検証
 
-1. 往路で通過した `stateful = true` の `NatRule` および `SecurityPolicy` の逆変換・許可エントリを探索ブランチごとの `SessionContext` に記録します。
-2. 宛先到達時点の `(DstAddr, DstPort)` と変換後 `(SrcPrefix, SrcPort)` を反転させた復路パケットを生成し、復路のルートテーブルに沿って逆方向へ評価します。
-3. 往路と同一のステートフル境界を通過する場合は `SessionContext` の逆変換・許可を適用し、異なる境界へ迂回する非対称経路ではステートレス設定でない限り `unreachable`（非対称経路によるステートフル破棄）と判定します。
+1. 往路で通過した `stateful = true` の `NatRule` と `SecurityPolicy` の逆変換・許可エントリが、探索ブランチごとの `SessionContext` に記録される
+2. 宛先到達時点の `(DstAddr, DstPort)` と変換後 `(SrcPrefix, SrcPort)` を反転させた復路パケットが作られ、復路のルートテーブルに沿って逆方向へ評価される
+3. 往路と同一のステートフル境界を通過する場合は `SessionContext` の逆変換・許可が適用され、異なる境界へ迂回する非対称経路ではステートレス設定でない限り `unreachable`（非対称経路によるステートフル破棄）と判定される
 
 ### 4.2 ループ検出・探索上限・情報不足伝播
 
-- **ループ検出**: 探索ブランチごとに訪問済み状態キー `(RoutingDomainID, AttachmentID, SrcSpaceID, SrcPrefix, DstSpaceID, DstAddr, DstPort)` を保持し、再訪を検知した時点で `unreachable (routing_loop_detected)` として打ち切ります。
-- **探索リソース上限**: 1 トレースあたりの最大ホップ数（`32`）および最大展開状態数（`1,024`）に上限を設け、超過時は探索を安全に停止します。
-- **情報不足の伝播**: 経路上の `SecurityPolicy` に `completeness = 'incomplete'`（ルール未収集）が含まれる場合、他ホップで明示的な `unreachable` が確定しない限り、最終判定を `indeterminate` とします。
+- **ループ検出**: 探索ブランチごとに訪問済み状態キー `(RoutingDomainID, AttachmentID, SrcSpaceID, SrcPrefix, DstSpaceID, DstAddr, DstPort)` が保持され、再訪を検知した時点で `unreachable (routing_loop_detected)` として打ち切られる
+- **探索リソース上限**: 1 トレースあたりの最大ホップ数（`32`）と最大展開状態数（`1,024`）に上限を設け、超過時は探索が停止される
+- **情報不足の伝播**: 経路上の `SecurityPolicy` に `completeness = 'incomplete'`（ルール未収集）が含まれる場合、他ホップで明示的な `unreachable` が確定しない限り、最終判定は `indeterminate` になる

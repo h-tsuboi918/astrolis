@@ -1,0 +1,27 @@
+{
+  "name": "astrolis-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.10.2",
+    "elkjs": "^0.10.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "16.3.2",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "jsdom": "22.1.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.1",
+    "vitest": "4.1.11"
+  }
+}
