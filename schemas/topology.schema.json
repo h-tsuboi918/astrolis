@@ -1,0 +1,1181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ネットワーク構成スナップショット",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "astrolis.io/v1alpha1"
+    },
+    "kind": {
+      "const": "NetworkSnapshot"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "addressSpaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/addressSpaces"
+          }
+        },
+        "cloudAccounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cloudAccounts"
+          }
+        },
+        "routingDomains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routingDomains"
+          }
+        },
+        "prefixes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/prefixes"
+          }
+        },
+        "ipAddresses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ipAddresses"
+          }
+        },
+        "networks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/networks"
+          }
+        },
+        "networkFunctions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/networkFunctions"
+          }
+        },
+        "routeTables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeTables"
+          }
+        },
+        "natPools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/natPools"
+          }
+        },
+        "natPolicies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/natPolicies"
+          }
+        },
+        "securityPolicies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/securityPolicies"
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/attachments"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connections"
+          }
+        },
+        "routeAdvertisements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeAdvertisements"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "$defs": {
+    "logicalKey": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"
+    },
+    "ip": {
+      "type": "string",
+      "pattern": "^(?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|::(?:(?:[0-9a-fA-F]{1,4}:){0,6}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){0}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,5}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){1}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,4}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){2}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,3}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){3}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,2}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){4}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,1}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){5}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,0}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){6}[0-9a-fA-F]{1,4}::|(?:[0-9a-fA-F]{1,4}:){6}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|::(?:[0-9a-fA-F]{1,4}:){0,5}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){0}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,4}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){1}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,3}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){2}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,2}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){3}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,1}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){4}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,0}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])))$"
+    },
+    "cidr": {
+      "type": "string",
+      "pattern": "^(?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:[0-9]|[12][0-9]|3[0-2])|(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|::(?:(?:[0-9a-fA-F]{1,4}:){0,6}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){0}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,5}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){1}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,4}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){2}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,3}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){3}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,2}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){4}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,1}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){5}[0-9a-fA-F]{1,4}::(?:(?:[0-9a-fA-F]{1,4}:){0,0}[0-9a-fA-F]{1,4})?|(?:[0-9a-fA-F]{1,4}:){6}[0-9a-fA-F]{1,4}::|(?:[0-9a-fA-F]{1,4}:){6}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|::(?:[0-9a-fA-F]{1,4}:){0,5}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){0}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,4}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){1}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,3}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){2}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,2}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){3}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,1}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(?:[0-9a-fA-F]{1,4}:){4}[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,0}(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))/(?:[0-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))$"
+    },
+    "portRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "addressSpaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name"
+      ]
+    },
+    "cloudAccounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "aws",
+            "azure",
+            "gcp",
+            "onprem",
+            "other"
+          ]
+        },
+        "externalAccountId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "regionDefault": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "provider",
+        "name"
+      ]
+    },
+    "routingDomains": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "cloudAccountRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vpc",
+            "vrf",
+            "transit_hub",
+            "virtual_wan",
+            "ncc_hub",
+            "global",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind"
+      ]
+    },
+    "prefixes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "addressSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "parentRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "cidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "container",
+            "vpc_block",
+            "subnet",
+            "nat_pool",
+            "loopback",
+            "point_to_point",
+            "other"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "reserved",
+            "planned",
+            "deprecated"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "addressSpaceRef",
+        "cidr",
+        "role",
+        "status"
+      ]
+    },
+    "ipAddresses": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "addressSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "prefixRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "address": {
+          "$ref": "#/$defs/ip"
+        },
+        "role": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "reserved",
+            "dhcp",
+            "deprecated"
+          ]
+        },
+        "dnsName": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "addressSpaceRef",
+        "address",
+        "status"
+      ]
+    },
+    "networks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "addressSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "cloudAccountRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "parentNetworkRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "defaultRoutingDomainRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vpc",
+            "vnet",
+            "subnet",
+            "vlan",
+            "lan_segment",
+            "other"
+          ]
+        },
+        "region": {
+          "type": "string"
+        },
+        "availabilityZone": {
+          "type": "string"
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "prefixRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/logicalKey"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "addressSpaceRef",
+        "name",
+        "kind"
+      ]
+    },
+    "networkFunctions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "cloudAccountRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "routingDomainRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "transit_hub",
+            "nat_gateway",
+            "vpn_gateway",
+            "firewall",
+            "router",
+            "load_balancer",
+            "service_endpoint",
+            "other"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "aws",
+            "azure",
+            "gcp",
+            "onprem",
+            "other"
+          ]
+        },
+        "region": {
+          "type": "string"
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind",
+        "provider"
+      ]
+    },
+    "routeTables": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "routingDomainRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "subnet",
+            "main",
+            "transit_gateway",
+            "vrf",
+            "effective",
+            "system",
+            "other"
+          ]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeEntries"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind",
+        "routingDomainRef"
+      ]
+    },
+    "natPools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "addressSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/natPoolMembers"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "addressSpaceRef",
+        "name"
+      ]
+    },
+    "natPolicies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/natRules"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name"
+      ]
+    },
+    "securityPolicies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "cloudAccountRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "security_group",
+            "nsg",
+            "network_acl",
+            "cloud_firewall",
+            "onprem_firewall",
+            "other"
+          ]
+        },
+        "completeness": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "incomplete"
+          ]
+        },
+        "defaultInboundAction": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "defaultOutboundAction": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/securityRules"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind",
+        "completeness",
+        "defaultInboundAction",
+        "defaultOutboundAction"
+      ]
+    },
+    "attachments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tgw_vpc",
+            "tgw_vpn",
+            "tgw_dx",
+            "tgw_peering",
+            "vwan_connection",
+            "ncc_spoke",
+            "router_interface",
+            "nat_attachment",
+            "endpoint_interface",
+            "other"
+          ]
+        },
+        "networkRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "networkFunctionRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "routingDomainRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "associatedRouteTableRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "importPolicy": {
+          "type": "object",
+          "description": "経路を受け入れる際のポリシー。"
+        },
+        "exportPolicy": {
+          "type": "object",
+          "description": "経路を広告する際のポリシー。"
+        },
+        "inboundNatPolicyRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "outboundNatPolicyRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "securityPolicyRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "pending",
+            "down",
+            "detached"
+          ]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "propagateTo": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/logicalKey"
+          }
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind",
+        "status"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "networkRef"
+          ]
+        },
+        {
+          "required": [
+            "networkFunctionRef"
+          ]
+        }
+      ]
+    },
+    "connections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vpn",
+            "direct_connect",
+            "express_route",
+            "cloud_interconnect",
+            "vpc_peering",
+            "vnet_peering",
+            "transit_peering",
+            "physical_link",
+            "other"
+          ]
+        },
+        "sourceAttachmentRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "targetAttachmentRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "bgpEnabled": {
+          "type": "boolean"
+        },
+        "bandwidthMbps": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "degraded",
+            "down",
+            "planned"
+          ]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "name",
+        "kind",
+        "sourceAttachmentRef",
+        "targetAttachmentRef",
+        "status"
+      ]
+    },
+    "routeAdvertisements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "originSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "originPrefix": {
+          "$ref": "#/$defs/cidr"
+        },
+        "advertisedSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "advertisedPrefix": {
+          "$ref": "#/$defs/cidr"
+        },
+        "viaAttachmentRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "viaConnectionRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "bgp",
+            "static_sync",
+            "system"
+          ]
+        },
+        "natRuleRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "filtered",
+            "withdrawn"
+          ]
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "originSpaceRef",
+        "originPrefix",
+        "advertisedSpaceRef",
+        "advertisedPrefix",
+        "protocol",
+        "status"
+      ]
+    },
+    "routeEntries": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "destination": {
+          "$ref": "#/$defs/cidr"
+        },
+        "nextHopKind": {
+          "type": "string",
+          "enum": [
+            "attachment",
+            "network_function",
+            "connection",
+            "ip_address",
+            "local",
+            "internet",
+            "blackhole"
+          ]
+        },
+        "nextHopAttachmentRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "nextHopFunctionRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "nextHopConnectionRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "nextHopSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "nextHopIp": {
+          "$ref": "#/$defs/ip"
+        },
+        "matchCondition": {
+          "type": "object",
+          "description": "経路を適用するための追加の照合条件。"
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "static",
+            "connected",
+            "bgp",
+            "propagated",
+            "system",
+            "nat_auto"
+          ]
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "adminDistance": {
+          "type": "integer"
+        },
+        "metric": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "destination",
+        "nextHopKind",
+        "origin"
+      ]
+    },
+    "natPoolMembers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "memberCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "startIp": {
+          "$ref": "#/$defs/ip"
+        },
+        "endIp": {
+          "$ref": "#/$defs/ip"
+        }
+      },
+      "required": [
+        "logicalKey"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "memberCidr"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "startIp"
+                ]
+              },
+              {
+                "required": [
+                  "endIp"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "startIp",
+            "endIp"
+          ],
+          "not": {
+            "required": [
+              "memberCidr"
+            ]
+          }
+        }
+      ]
+    },
+    "natRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "static_host",
+            "static_prefix",
+            "dynamic_pool",
+            "masquerade",
+            "port_translation",
+            "twice_nat",
+            "identity"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "matchSrcSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "matchSrcCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "matchDstSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "matchDstCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "matchProtocol": {
+          "type": "string",
+          "enum": [
+            "any",
+            "tcp",
+            "udp",
+            "icmp"
+          ]
+        },
+        "matchSrcPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "matchDstPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "matchNextHop": {
+          "type": "object",
+          "description": "NAT ルールを適用する次ホップの照合条件。"
+        },
+        "translateSrcSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "translateSrcCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "translateSrcPoolRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "translateSrcPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "translateDstSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "translateDstCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "translateDstPoolRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "translateDstPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "preserveHostBits": {
+          "type": "boolean"
+        },
+        "stateful": {
+          "type": "boolean"
+        },
+        "reversible": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "priority",
+        "mode"
+      ],
+      "dependentRequired": {
+        "translateSrcPoolRef": [
+          "translateSrcSpaceRef"
+        ],
+        "translateDstPoolRef": [
+          "translateDstSpaceRef"
+        ]
+      }
+    },
+    "securityRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "any",
+            "tcp",
+            "udp",
+            "icmp"
+          ]
+        },
+        "srcSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "srcCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "srcPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "dstSpaceRef": {
+          "$ref": "#/$defs/logicalKey"
+        },
+        "dstCidr": {
+          "$ref": "#/$defs/cidr"
+        },
+        "dstPorts": {
+          "$ref": "#/$defs/portRange"
+        },
+        "stateful": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "logicalKey",
+        "direction",
+        "priority",
+        "action",
+        "protocol"
+      ]
+    }
+  }
+}

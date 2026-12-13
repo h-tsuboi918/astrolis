@@ -1,0 +1,2532 @@
+openapi: 3.1.0
+info:
+  title: Astrolis ネットワーク管理 API
+  version: 1.0.0
+  description: ワークスペースの所属とロールを検証する。構成編集は作業用スナップショットに限る。
+security:
+- cookieSession: []
+- iapJwt: []
+- oidcBearer: []
+- collectorApiToken: []
+paths:
+  /healthz:
+    get:
+      summary: 稼働状態を確認する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status:
+                    const: ok
+                required:
+                - status
+      security: []
+  /api/v1/auth/me:
+    get:
+      summary: 認証中の利用者を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  displayName:
+                    type: string
+                required:
+                - id
+                - displayName
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/auth/logout:
+    post:
+      summary: セッションを失効させる
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+  /api/v1/workspaces:
+    get:
+      summary: ワークスペース一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: ワークスペースを作成する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                slug:
+                  type: string
+                name:
+                  type: string
+              required:
+              - slug
+              - name
+  /api/v1/workspaces/{workspaceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: ワークスペースの詳細を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/workspaces/{workspaceId}/snapshots:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: スナップショット一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Snapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: スナップショットを作成する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                kind:
+                  type: string
+                  enum:
+                  - working
+                  - design
+                  - discovered
+                  - plan
+                baseSnapshotId:
+                  type: string
+                  format: uuid
+              required:
+              - name
+              - kind
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: スナップショットの詳細を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/diff:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 指定した世代との構成差分を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    logicalKey:
+                      $ref: ../schemas/topology.schema.json#/$defs/logicalKey
+                    resourceType:
+                      type: string
+                    change:
+                      type: string
+                      enum:
+                      - added
+                      - removed
+                      - modified
+                  required:
+                  - logicalKey
+                  - resourceType
+                  - change
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: compareWith
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/address-spaces:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: アドレス空間一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/addressSpaces
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: アドレス空間を追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/addressSpaces
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/addressSpaces
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/address-spaces/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: アドレス空間を部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/addressSpaces
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/addressSpaces/properties/logicalKey
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/addressSpaces/properties/name
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/addressSpaces/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/addressSpaces/properties/properties
+              minProperties: 1
+    delete:
+      summary: アドレス空間を削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/prefixes:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: プレフィックス一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/prefixes
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: プレフィックスを追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/prefixes
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/prefixes
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/prefixes/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: プレフィックスを部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/prefixes
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/logicalKey
+                addressSpaceRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/addressSpaceRef
+                parentRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/parentRef
+                cidr:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/cidr
+                role:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/role
+                status:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/status
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/prefixes/properties/properties
+              minProperties: 1
+    delete:
+      summary: プレフィックスを削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/networks:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: ネットワーク一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/networks
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: ネットワークを追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/networks
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/networks
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/networks/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: ネットワークを部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/networks
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/logicalKey
+                addressSpaceRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/addressSpaceRef
+                cloudAccountRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/cloudAccountRef
+                parentNetworkRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/parentNetworkRef
+                defaultRoutingDomainRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/defaultRoutingDomainRef
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/name
+                kind:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/kind
+                region:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/region
+                availabilityZone:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/availabilityZone
+                externalId:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/externalId
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/properties
+                prefixRefs:
+                  $ref: ../schemas/topology.schema.json#/$defs/networks/properties/prefixRefs
+              minProperties: 1
+    delete:
+      summary: ネットワークを削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/network-functions:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: ネットワーク機能一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/networkFunctions
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: ネットワーク機能を追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/networkFunctions
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/networkFunctions
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/network-functions/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: ネットワーク機能を部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/networkFunctions
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/logicalKey
+                cloudAccountRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/cloudAccountRef
+                routingDomainRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/routingDomainRef
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/name
+                kind:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/kind
+                provider:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/provider
+                region:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/region
+                externalId:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/externalId
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/networkFunctions/properties/properties
+              minProperties: 1
+    delete:
+      summary: ネットワーク機能を削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/attachments:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 接続端点一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/attachments
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: 接続端点を追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/attachments
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/attachments
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/attachments/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 接続端点を部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/attachments
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/logicalKey
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/name
+                kind:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/kind
+                networkRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/networkRef
+                networkFunctionRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/networkFunctionRef
+                routingDomainRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/routingDomainRef
+                associatedRouteTableRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/associatedRouteTableRef
+                importPolicy:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/importPolicy
+                exportPolicy:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/exportPolicy
+                inboundNatPolicyRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/inboundNatPolicyRef
+                outboundNatPolicyRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/outboundNatPolicyRef
+                securityPolicyRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/securityPolicyRef
+                status:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/status
+                externalId:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/externalId
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/properties
+                propagateTo:
+                  $ref: ../schemas/topology.schema.json#/$defs/attachments/properties/propagateTo
+              minProperties: 1
+    delete:
+      summary: 接続端点を削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/connections:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 回線一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/connections
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: 回線を追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/connections
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/connections
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/connections/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 回線を部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/connections
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/logicalKey
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/name
+                kind:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/kind
+                sourceAttachmentRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/sourceAttachmentRef
+                targetAttachmentRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/targetAttachmentRef
+                bgpEnabled:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/bgpEnabled
+                bandwidthMbps:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/bandwidthMbps
+                status:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/status
+                externalId:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/externalId
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/connections/properties/properties
+              minProperties: 1
+    delete:
+      summary: 回線を削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/route-tables:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 経路表一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/routeTables
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: 経路表を追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/routeTables
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/routeTables
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/route-tables/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 経路表を部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/routeTables
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/logicalKey
+                routingDomainRef:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/routingDomainRef
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/name
+                kind:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/kind
+                externalId:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/externalId
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/properties
+                entries:
+                  $ref: ../schemas/topology.schema.json#/$defs/routeTables/properties/entries
+              minProperties: 1
+    delete:
+      summary: 経路表を削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/nat-policies:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: NAT ポリシー一覧を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    spec:
+                      $ref: ../schemas/topology.schema.json#/$defs/natPolicies
+                  required:
+                  - id
+                  - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      summary: NAT ポリシーを追加する
+      responses:
+        '201':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/natPolicies
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json#/$defs/natPolicies
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/nat-policies/{resourceId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: NAT ポリシーを部分更新する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  spec:
+                    $ref: ../schemas/topology.schema.json#/$defs/natPolicies
+                required:
+                - id
+                - spec
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                logicalKey:
+                  $ref: ../schemas/topology.schema.json#/$defs/natPolicies/properties/logicalKey
+                name:
+                  $ref: ../schemas/topology.schema.json#/$defs/natPolicies/properties/name
+                description:
+                  $ref: ../schemas/topology.schema.json#/$defs/natPolicies/properties/description
+                properties:
+                  $ref: ../schemas/topology.schema.json#/$defs/natPolicies/properties/properties
+                rules:
+                  $ref: ../schemas/topology.schema.json#/$defs/natPolicies/properties/rules
+              minProperties: 1
+    delete:
+      summary: NAT ポリシーを削除する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/ipam/overlaps:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 空間をまたぐ重複 CIDR を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    left:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        addressSpaceId:
+                          type: string
+                          format: uuid
+                        cidr:
+                          $ref: ../schemas/topology.schema.json#/$defs/cidr
+                      required:
+                      - addressSpaceId
+                      - cidr
+                    right:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        addressSpaceId:
+                          type: string
+                          format: uuid
+                        cidr:
+                          $ref: ../schemas/topology.schema.json#/$defs/cidr
+                      required:
+                      - addressSpaceId
+                      - cidr
+                  required:
+                  - left
+                  - right
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/ipam/lookup:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 全空間の一致プレフィックスと NAT 別名を検索する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  prefixes:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        addressSpaceId:
+                          type: string
+                          format: uuid
+                        cidr:
+                          $ref: ../schemas/topology.schema.json#/$defs/cidr
+                      required:
+                      - addressSpaceId
+                      - cidr
+                  aliases:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        originalSpaceId:
+                          type: string
+                          format: uuid
+                        originalIp:
+                          $ref: ../schemas/topology.schema.json#/$defs/ip
+                        translatedSpaceId:
+                          type: string
+                          format: uuid
+                        translatedIp:
+                          $ref: ../schemas/topology.schema.json#/$defs/ip
+                        natRuleId:
+                          type: string
+                          format: uuid
+                      required:
+                      - originalSpaceId
+                      - originalIp
+                      - translatedSpaceId
+                      - translatedIp
+                      - natRuleId
+                required:
+                - prefixes
+                - aliases
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: ip
+        in: query
+        required: true
+        schema:
+          $ref: ../schemas/topology.schema.json#/$defs/ip
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/views/{viewKind}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: viewKind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - overview
+        - logical
+        - ipam
+        - routing
+        - trace
+    get:
+      summary: 指定ビューの複合ノードとエッジを取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id:
+                          type: string
+                        parentId:
+                          type: string
+                        position:
+                          type: object
+                          additionalProperties: false
+                          properties:
+                            x:
+                              type: number
+                            y:
+                              type: number
+                          required:
+                          - x
+                          - y
+                        data:
+                          type: object
+                          additionalProperties: false
+                          properties:
+                            label:
+                              type: string
+                          required:
+                          - label
+                      required:
+                      - id
+                      - position
+                      - data
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id:
+                          type: string
+                        source:
+                          type: string
+                        target:
+                          type: string
+                      required:
+                      - id
+                      - source
+                      - target
+                required:
+                - nodes
+                - edges
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/views/{viewKind}/layout:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: viewKind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - overview
+        - logical
+        - ipam
+        - routing
+        - trace
+    put:
+      summary: ノード座標と折りたたみ状態を保存する
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                nodePositions:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      x:
+                        type: number
+                      y:
+                        type: number
+                    required:
+                    - x
+                    - y
+                collapsedNodes:
+                  type: array
+                  items:
+                    type: string
+                viewport:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    x:
+                      type: number
+                    y:
+                      type: number
+                    zoom:
+                      type: number
+                      exclusiveMinimum: 0
+                  required:
+                  - x
+                  - y
+                  - zoom
+              required:
+              - nodePositions
+              - collapsedNodes
+              - viewport
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/simulate/trace:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 往路と復路の到達性とホップごとの状態遷移を解析する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - reachable
+                    - unreachable
+                    - indeterminate
+                  root:
+                    $ref: '#/components/schemas/Hop'
+                required:
+                - status
+                - root
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                srcSpaceId:
+                  type: string
+                  format: uuid
+                srcIp:
+                  $ref: ../schemas/topology.schema.json#/$defs/ip
+                srcPort:
+                  type: integer
+                  minimum: 1
+                  maximum: 65535
+                dstSpaceId:
+                  type: string
+                  format: uuid
+                dstIp:
+                  $ref: ../schemas/topology.schema.json#/$defs/ip
+                dstPort:
+                  type: integer
+                  minimum: 1
+                  maximum: 65535
+                protocol:
+                  type: string
+                  enum:
+                  - tcp
+                  - udp
+                  - icmp
+              required:
+              - srcSpaceId
+              - srcIp
+              - dstSpaceId
+              - dstIp
+              - protocol
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/import:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 構成を取り込む（最大 5 MiB）
+      responses:
+        '204':
+          description: 正常に完了しました。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/topology.schema.json
+          application/yaml:
+            schema:
+              $ref: ../schemas/topology.schema.json
+  /api/v1/workspaces/{workspaceId}/snapshots/{snapshotId}/export:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 構成ファイルを取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/topology.schema.json
+            application/yaml:
+              schema:
+                $ref: ../schemas/topology.schema.json
+          headers:
+            Content-Disposition:
+              description: 添付ファイル名
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: 形式の自動推測を抑止する。
+              schema:
+                const: nosniff
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/workspaces/{workspaceId}/jobs/collect:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 構成収集を開始する
+      responses:
+        '202':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum:
+                    - pending
+                    - running
+                    - succeeded
+                    - failed
+                    - cancelled
+                  sourceKind:
+                    type: string
+                    enum:
+                    - aws
+                    - azure
+                    - gcp
+                    - onprem
+                    - nautobot
+                    - netbox
+                    - yaml_import
+                required:
+                - id
+                - status
+                - sourceKind
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+        csrfToken: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                sourceKind:
+                  type: string
+                  enum:
+                  - aws
+                  - azure
+                  - gcp
+                  - onprem
+                  - nautobot
+                  - netbox
+                  - yaml_import
+              required:
+              - sourceKind
+  /api/v1/workspaces/{workspaceId}/jobs/{jobId}:
+    parameters:
+    - name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 収集ジョブの状態を取得する
+      responses:
+        '200':
+          description: 正常に処理しました。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum:
+                    - pending
+                    - running
+                    - succeeded
+                    - failed
+                    - cancelled
+                  sourceKind:
+                    type: string
+                    enum:
+                    - aws
+                    - azure
+                    - gcp
+                    - onprem
+                    - nautobot
+                    - netbox
+                    - yaml_import
+                required:
+                - id
+                - status
+                - sourceKind
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      security:
+      - cookieSession: []
+      - iapJwt: []
+      - oidcBearer: []
+      - collectorApiToken: []
+components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: __Host-astrolis_session
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+    iapJwt:
+      type: apiKey
+      in: header
+      name: x-goog-iap-jwt-assertion
+    oidcBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    collectorApiToken:
+      type: http
+      scheme: bearer
+  schemas:
+    Problem:
+      description: RFC 9457 に準拠したエラー。内部 SQL やスタックトレースを開示しない。
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - detail
+    Workspace:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - slug
+      - name
+    Snapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - working
+          - design
+          - discovered
+          - plan
+        isImmutable:
+          type: boolean
+      required:
+      - id
+      - workspaceId
+      - name
+      - kind
+      - isImmutable
+    PacketState:
+      type: object
+      additionalProperties: false
+      properties:
+        srcSpaceId:
+          type: string
+          format: uuid
+        srcPort:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        dstSpaceId:
+          type: string
+          format: uuid
+        dstIp:
+          $ref: ../schemas/topology.schema.json#/$defs/ip
+        dstPort:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        protocol:
+          type: string
+          enum:
+          - tcp
+          - udp
+          - icmp
+        srcPrefix:
+          $ref: ../schemas/topology.schema.json#/$defs/cidr
+        routingDomainId:
+          type: string
+          format: uuid
+        attachmentId:
+          type: string
+          format: uuid
+        networkId:
+          type: string
+          format: uuid
+      required:
+      - srcPrefix
+      - srcSpaceId
+      - dstIp
+      - dstSpaceId
+      - protocol
+      - routingDomainId
+    Hop:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          $ref: '#/components/schemas/PacketState'
+        status:
+          type: string
+          enum:
+          - reachable
+          - unreachable
+          - indeterminate
+        reason:
+          type: string
+        appliedRouteId:
+          type: string
+          format: uuid
+        appliedNatRuleId:
+          type: string
+          format: uuid
+        appliedSecRuleId:
+          type: string
+          format: uuid
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hop'
+      required:
+      - state
+      - status
+      - reason
+      - children
+  responses:
+    Unauthorized:
+      description: 認証が必要。SQL エラーなどの内部情報は含めない。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: 操作権限が不足。SQL エラーなどの内部情報は含めない。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 指定されたリソースが見つかりません。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: リソースの状態または参照関係が操作と競合しています。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: 要求頻度が上限を超過。SQL エラーなどの内部情報は含めない。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        Retry-After:
+          description: 再試行までの秒数
+          schema:
+            type: integer
+            minimum: 0
+    TooLarge:
+      description: 取込サイズが上限を超過。SQL エラーなどの内部情報は含めない。
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

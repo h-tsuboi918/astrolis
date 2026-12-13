@@ -1,0 +1,39 @@
+name: スキーマ検証
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify-schemas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: astrolis_test
+          POSTGRES_DB: astrolis_verify
+          POSTGRES_PASSWORD: ci_ephemeral_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U astrolis_test -d astrolis_verify"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 検証ツールを準備
+        run: |
+          pip install pyyaml jsonschema openapi-spec-validator
+          if ! psql --version; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+      - name: スキーマとデータベースを検証
+        env:
+          REQUIRE_DB: '1'
+          DATABASE_URL: postgres://astrolis_test:ci_ephemeral_test@127.0.0.1:5432/astrolis_verify
+        run: bash scripts/verify-schemas.sh

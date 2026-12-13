@@ -26,8 +26,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# エディタ・OS固有ファイル
+# エディタ・OS・ローカル補助ツール固有ファイル
 .DS_Store
 .idea/
 .vscode/
+.serena/
 *.swp
