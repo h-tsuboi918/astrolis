@@ -30,6 +30,10 @@ export function parentFirst<T extends LayoutNode>(nodes: T[]): T[] {
 
 function nodeSize(node: LayoutNode) {
   const d = node.data
+  if (node.type === 'networkFunction' || node.type === 'attachment' || node.type === 'routeTableNode') {
+    // 経路の状態に応じて増えるバッジと操作ボタンの余白を確保する。
+    return { width: 180, height: hasEndpointActions(node) ? 190 : 164 }
+  }
   const textWidth = Math.max(d?.label.length ?? 0, (d?.addressSpaceName?.length ?? 0) + (d?.cidrs[0]?.length ?? 0))
   const hasActions = hasEndpointActions(node)
   const badges = Number(!!d?.hasOverlap) + Number(!!d?.natModes.length)

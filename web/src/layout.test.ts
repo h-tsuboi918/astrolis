@@ -50,6 +50,26 @@ describe('構成図の親子レイアウト', () => {
     expect(positions.get('終点')!.x).toBeGreaterThan(source.x + source.width)
   })
 
+  it('アイコンを含む親子を包含し、ドラッグ時も枠内に収める', async () => {
+    const hierarchy = [
+      { id: '親', type: 'networkGroup' as const },
+      { id: '機能', parentId: '親', type: 'networkFunction' as const },
+      { id: '境界', parentId: '親', type: 'attachment' as const },
+      { id: '経路表', parentId: '親', type: 'routeTableNode' as const },
+    ]
+    const placed = await autoLayout(hierarchy, [], false)
+    const parent = placed.get('親')!
+    for (const node of hierarchy.slice(1)) {
+      const child = placed.get(node.id)!
+      expect(child.width).toBe(180)
+      expect(child.x + child.width + 24).toBeLessThanOrEqual(parent.width)
+      expect(child.y + child.height + 24).toBeLessThanOrEqual(parent.height)
+      const clamped = clampChildPosition({ x: 9999, y: 9999 }, child, parent)
+      expect(clamped.x + child.width + 24).toBeLessThanOrEqual(parent.width)
+      expect(clamped.y + child.height + 24).toBeLessThanOrEqual(parent.height)
+    }
+  })
+
   it('ドラッグ座標をヘッダーより下と右端の余白内に制限する', () => {
     const child = { x: 24, y: 72, width: 248, height: 128 }
     const parent = { x: 0, y: 0, width: 500, height: 400 }

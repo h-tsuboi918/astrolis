@@ -191,6 +191,8 @@ mark { color: var(--signal); background: var(--signal-soft); border-radius: 2px;
   background: color-mix(in srgb, var(--surface) 45%, transparent);
 }
 .graph-node.selected, .graph-node.highlighted { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-soft); }
+.graph-node.highlighted:not(.is-container) { border-width: 2px; border-inline-start-width: 4px; box-shadow: 0 0 0 2px var(--signal-soft); }
+.graph-node.has-translation .hop-badge, .graph-node.has-translation .translation-badge { color: var(--panel); background: var(--signal); border-color: var(--signal); }
 .graph-node.blocked { border-color: var(--danger); }
 .node-heading { display: flex; min-height: 27px; justify-content: space-between; align-items: flex-start; color: var(--muted); font-size: 0.8125rem; }
 .node-heading button, .node-actions button, .tag { font-size: 0.8125rem; line-height: 16px; padding: 1px 5px; }
@@ -229,3 +231,17 @@ dialog::backdrop { background: rgb(5 15 25 / 60%); overflow: hidden; overscroll-
 @media (prefers-reduced-motion: reduce) {
   .react-flow__edge.animated path { animation: none; }
 }
+
+.graph-node.is-icon { display: flex; flex-direction: column; align-items: center; padding: 4px 3px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; }
+.is-icon .icon-medal { display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px;
+  border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: var(--surface); }
+.is-icon .icon-medal svg { width: 28px; height: 28px; }
+.is-icon .node-name { max-width: 100%; margin-top: 4px; }
+.is-icon .node-heading { min-height: 0; }
+.is-icon .node-badges, .is-icon .node-actions { justify-content: center; }
+.graph-node.is-icon.selected, .graph-node.is-icon.highlighted, .graph-node.is-icon.blocked { border: 0; box-shadow: none; }
+.is-icon.selected .icon-medal, .is-icon.highlighted .icon-medal, .is-icon.has-translation .icon-medal {
+  border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
+.is-icon.blocked .icon-medal { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent); }
+.is-icon .react-flow__handle { top: 28px; }

@@ -29,3 +29,14 @@ export function traceRows(root: Hop | null) {
   if (root) visit(root, '1')
   return rows
 }
+
+export function traceEdgeLabel(parent: Hop, hop: Hop) {
+  if (parent.natTranslated || parent.translationSummary) {
+    const before = parent.inputState
+    const after = parent.state
+    const src = before.srcPrefix !== after.srcPrefix || before.srcPort !== after.srcPort || before.srcSpaceId !== after.srcSpaceId
+    const dst = before.dstIp !== after.dstIp || before.dstPort !== after.dstPort || before.dstSpaceId !== after.dstSpaceId
+    return src && dst ? 'Twice NAT' : src ? 'SNAT' : dst ? 'DNAT' : 'NAT 変換'
+  }
+  return hop.status === 'unreachable' ? '遮断' : '転送'
+}

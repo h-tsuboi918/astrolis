@@ -8,7 +8,7 @@ import { ResourceDialog, YamlDialog, type EditTarget } from './Dialogs'
 import { LookupDetails, NodeDetails, nodeAttachments, TraceDetails } from './Inspector'
 import { autoLayout, visibleGraph, type Geometry } from './layout'
 import { buildTraceQuery, defaultTraceSettings, emptyEndpoint, PathQueryBar, type Endpoint, type TraceSettings } from './PathQueryBar'
-import { packetLabel, spaceNames, traceRows } from './trace'
+import { spaceNames, traceEdgeLabel, traceRows } from './trace'
 
 const emptyLayout: Layout = { nodePositions: {}, collapsedNodes: [], viewport: { x: 0, y: 0, zoom: 1 } }
 const viewKinds = Object.keys(views) as ViewKind[]
@@ -172,8 +172,9 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
         },
       }
     })
+    const rowHops = new Map(rows.map(row => [row.id, row.hop]))
     const edges: TopologyEdge[] = rows.flatMap(({ id, parent, hop }) => parent ? [{
-      id: 'hop:' + id, source: parent, target: id, label: packetLabel(hop.inputState, names), data: { edgeKind: 'trace' },
+      id: 'hop:' + id, source: parent, target: id, label: traceEdgeLabel(rowHops.get(parent)!, hop), data: { edgeKind: 'trace' },
     }] : [])
     return { nodes, edges }
   }, [traceMode, projectedNodes, projection, layout.collapsedNodes, rows, snapshot])
@@ -346,13 +347,13 @@ export function Explorer({ api, immutable, tools }: { api: SnapshotApi; immutabl
             <button type="button" aria-pressed={inspector === 'trace'} disabled={!trace} onClick={() => setInspector('trace')}>経路結果</button>
           </div>
         </div>
-        <div className="inspector-section">
+        {inspector === 'detail' && <><div className="inspector-section">
           <h3>IP 変換を試す</h3>
           <div className="sample-addresses">{['10.0.1.25', '172.20.1.25', '172.16.10.10'].map(address =>
             <button className="mono" key={address} type="button" onClick={() => setIp(address)}>{address}</button>)}</div>
           {searchError && <p role="status" className="warning">{searchError}</p>}
         </div>
-        {lookup && <LookupDetails lookup={lookup} />}
+        {lookup && <LookupDetails lookup={lookup} />}</>}
         {inspector === 'trace' && trace && snapshot
           ? <TraceDetails snapshot={snapshot} result={trace} focus={(rowId, nodeId) => {
             if (kind !== 'trace' && kind !== 'logical') {
